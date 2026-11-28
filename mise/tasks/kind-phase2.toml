@@ -6,6 +6,14 @@ run = "exec bash scripts/kind-phase2.sh serve"
 description = "Check the frontend through its Tailscale name"
 run = "bash scripts/kind-phase2.sh check"
 
+["kind:phase2:serve-https"]
+description = "Share the frontend over private Tailscale HTTPS"
+run = "exec bash scripts/kind-phase2.sh serve-https"
+
+["kind:phase2:check-https"]
+description = "Check the frontend over Tailscale HTTPS"
+run = "bash scripts/kind-phase2.sh check-https"
+
 ["kind:phase2:test"]
 description = "Test Phase 2 routing without a cluster or Tailscale"
 run = "bash scripts/test-kind-phase2.sh"

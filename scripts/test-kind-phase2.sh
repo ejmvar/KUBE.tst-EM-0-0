@@ -28,6 +28,13 @@ grep -Fxq 'serve --http 9999 http://127.0.0.1:8084' "$CALLS"
 : > "$CALLS"
 PHASE2_HOST=lab.example.test bash "$repo/scripts/kind-phase2.sh" check
 test "$(wc -l < "$CALLS")" -eq 4
+: > "$CALLS"
+PHASE2_HTTPS_PORT=8443 bash "$repo/scripts/kind-phase2.sh" serve-https
+grep -Fxq 'serve --https 8443 http://127.0.0.1:8083' "$CALLS"
+: > "$CALLS"
+PHASE2_HOST=lab.example.test PHASE2_HTTPS_PORT=8443 bash "$repo/scripts/kind-phase2.sh" check-https
+grep -Fq 'https://lab.example.test:8443/api/health' "$CALLS"
+test "$(wc -l < "$CALLS")" -eq 4
 for value in 0 65536 bad; do
     if PHASE2_PORT=$value bash "$repo/scripts/kind-phase2.sh" serve >/dev/null 2>&1; then
         echo "Invalid port accepted: $value" >&2
