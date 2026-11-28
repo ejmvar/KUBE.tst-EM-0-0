@@ -100,6 +100,10 @@ kind-phase2-serve: # share the local frontend privately with Tailscale
 	mise run kind:phase2:serve
 kind-phase2-check: # check the frontend through its Tailscale name
 	mise run kind:phase2:check
+kind-phase2-serve-https: # share the local frontend over private Tailscale HTTPS
+	mise run kind:phase2:serve-https
+kind-phase2-check-https: # check the frontend over Tailscale HTTPS
+	mise run kind:phase2:check-https
 kind-phase2-test: # test Phase 2 routing without a cluster or Tailscale
 	bash scripts/test-kind-phase2.sh
 kind-phase2-explanation: # explain Phase 2 without running it

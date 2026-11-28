@@ -8,6 +8,29 @@ for the tradeoffs and future HTTPS or non-Tailscale choices.
 For MagicDNS, machine naming, policy, and alternatives, see
 [host names and access](phase-2-host-names.md).
 
+## Use HTTPS instead
+
+Tailscale documents Serve with HTTPS on a free Personal account, subject to
+[plan limits](https://tailscale.com/pricing). On the tailnet's
+[DNS settings](https://login.tailscale.com/admin/dns), an administrator must
+enable MagicDNS and HTTPS certificates. Enabling HTTPS publishes machine
+and tailnet names in the public Certificate Transparency ledger.
+
+Keep the Phase 1 loopback forward running. Inspect `tailscale serve status`
+first; do not replace an existing route on the selected HTTPS port. In a
+separate host terminal run `make kind-phase2-serve-https`. Tailscale provisions
+the certificate and prints the private `https://` URL. Leave the process
+running; Ctrl-C stops it. From an authorized tailnet client, open that URL
+or run `PHASE2_HOST=<machine-name.tailnet-name.ts.net> make kind-phase2-check-https`.
+The check validates TLS normally; it does not disable certificate verification.
+
+Both actions are also exposed by Just with the same names and by mise as
+`kind:phase2:serve-https` and `kind:phase2:check-https`. HTTPS defaults to port
+443; set `PHASE2_HTTPS_PORT` consistently for a different port. This does
+not modify the existing HTTP workflow. The connection between Tailscale
+Serve and the loopback frontend remains HTTP. See
+[Tailscale's private server guide](https://tailscale.com/docs/solutions/host-private-server-docker).
+
 Run `make kind-phase2-explanation`, `just kind-phase2-explanation`, or
 `mise run kind:phase2:explanation` for the [ordered steps and signals](../scripts/kind-phase2-explanation.sh).
 Both host and client must be connected to the same tailnet, MagicDNS must
