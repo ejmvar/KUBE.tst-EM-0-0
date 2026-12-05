@@ -297,4 +297,38 @@ Connection to 192.168.100.16 closed.
 
 
 
+# TEST after merge to main branch:
+```bash
+  ┃  verify all last features added work (dns, https)                                                                                                                                             █
+  ┃                                                                                                                                                                                               █
+                                                                                                                                                                                                  █
+     I’ll check what the repo configures for DNS and HTTPS, then test the documented hostnames against the running setup.                                                                         █
+                                                                                                                                                                                                  █
+     + 8 commands, 5 tools                                                                                                                                                                        █
+                                                                                                                                                                                                  █
+     Verified DNS and HTTPS live from the test-0 cluster host. No configuration changed.                                                                                                          █
+                                                                                                                                                                                                  █
+     ┌──────────────────────────────────┬──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐  █
+     │ Check                            │ Result                                                                                                                                               │  █
+     ├──────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤  █
+     │ Kubernetes DNS                   │ Minihealth resolved the Flask Service across namespaces and reached all three backend routes.                                                        │  █
+     ├──────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤  █
+     │ Tailscale MagicDNS               │ qq-l230.tailf9cefb.ts.net resolved to the host’s Tailscale IP.                                                                                       │  █
+     ├──────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤  █
+     │ HTTPS on port 443                │ Minihealth and all three API routes passed. TLS 1.3, certificate trust, and hostname validation passed without bypassing verification.               │  █
+     ├──────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤  █
+     │ HTTP on port 8085                │ Minihealth and all three API routes passed.                                                                                                          │  █
+     └──────────────────────────────────┴──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘  █
+                                                                                                                                                                                                  █
+     The automated Phase 1 and Phase 2 tests also passed. One caveat: tailscale serve status showed no configuration even though both endpoints responded directly. I verified reachability from  █
+     this host, not which process owns the routes or whether a second tailnet device can reach them.                                                                                              █
+                                                                                                                                                                                                  █
+     Gentle-Orchestrator · GPT-6.2 Sol · 55.2s · 55.1 tok/s                                                                                                                                       █
+
+
+```
+
 #
+
+
+
