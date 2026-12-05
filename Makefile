@@ -109,6 +109,34 @@ kind-phase2-test: # test Phase 2 routing without a cluster or Tailscale
 kind-phase2-explanation: # explain Phase 2 without running it
 	bash scripts/kind-phase2-explanation.sh
 
+.PHONY: kind-phase3-test kind-phase3-deploy kind-phase3-check kind-phase3-forward kind-phase3-teardown kind-phase3-gateway-install kind-phase3-gateway-check kind-phase3-gateway-forward kind-phase3-gateway-remove
+.PHONY: kind-phase3-serve-https kind-phase3-check-https
+.PHONY: kind-phase3-gateway-deploy
+kind-phase3-test: # test the Phase 3 demo manifests
+	bash scripts/test-kind-phase3.sh
+kind-phase3-deploy: # deploy the Phase 3 demo
+	bash scripts/kind-phase3.sh deploy
+kind-phase3-check: # verify the Phase 3 demo
+	bash scripts/kind-phase3.sh check
+kind-phase3-forward: # forward the Phase 3 demo to localhost
+	bash scripts/kind-phase3.sh forward
+kind-phase3-teardown: # remove Phase 3 demo resources only
+	bash scripts/kind-phase3.sh teardown
+kind-phase3-gateway-install: # install Envoy and the Phase 3 demo gateway
+	bash scripts/kind-phase3.sh gateway-install
+kind-phase3-gateway-deploy: # deploy the selected test or QA gateway
+	bash scripts/kind-phase3.sh gateway-deploy
+kind-phase3-gateway-check: # inspect the Phase 3 gateway
+	bash scripts/kind-phase3.sh gateway-check
+kind-phase3-gateway-forward: # forward the Phase 3 gateway locally
+	bash scripts/kind-phase3.sh gateway-forward
+kind-phase3-gateway-remove: # remove only the Phase 3 gateway
+	bash scripts/kind-phase3.sh gateway-remove
+kind-phase3-serve-https: # serve the demo gateway privately over Tailscale HTTPS
+	bash scripts/kind-phase3.sh serve-https
+kind-phase3-check-https: # check the demo through Tailscale HTTPS
+	bash scripts/kind-phase3.sh check-https
+
 
 help: # show available development and kind commands
 	@grep -E '^[a-zA-Z0-9_-]+:.*#' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*# "}; {printf "%-24s %s\n", $$1, $$2}'
