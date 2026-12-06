@@ -107,7 +107,7 @@ LLLL
 echo
 echo ""
 echo "# ---"
-echo ""
+echo "Same FORWARD as prev task"
 
 PHASE3_ENV=demo PHASE3_PORT=8086 make kind-phase3-forward # forwards to 127.0.0.1:8086
 PHASE3_ENV=test PHASE3_PORT=8087 make kind-phase3-forward # forwards to 127.0.0.1:8087
@@ -117,10 +117,21 @@ curl http://localhost:8086
 curl http://localhost:8087
 curl http://localhost:8088
 
-tailscale serve --service=svc:phase3-demo
-tailscale serve --service=svc:phase3-test
-tailscale serve --service=svc:phase3-qa
+# tailscale serve --service=svc:phase3-demo
+# tailscale serve --service=svc:phase3-test
+# tailscale serve --service=svc:phase3-qa
 
+PHASE3_ENV=qa   make kind-phase3-service-start
+# ❯ PHASE3_ENV=qa   make kind-phase3-service-start 
+# bash scripts/kind-phase3-services.sh start
+# This machine is configured as a service proxy for svc:phase3-qa, but approval from an admin is required. Once approved, it will be available in your Tailnet as:
+#
+# https://phase3-qa.tailf9cefb.ts.net/
+# |-- proxy http://127.0.0.1:8088
+#
+# Serve started and running in the background.
+# To disable the proxy, run: tailscale serve --service=svc:phase3-qa --https=443 off
+# To remove config for the service, run: tailscale serve clear svc:phase3-qa
 
 
 These ports are also the defaults used by `kind-phase3-gateway-forward` and
@@ -128,14 +139,23 @@ the Tailscale Service proxies. Stop the direct forwards before starting the
 corresponding Gateway forwards on the same ports. Direct application forwards
 do not verify Gateway routing.
 
+So: kill the terminal having:
+❯ PHASE3_ENV=qa   PHASE3_PORT=8088  make kind-phase3-forward    # forwards to 127.0.0.1:8088 
 
 
-### #TODO
+
+
+# Now add GATEWAY FORWARD for HTTPS:
 PHASE3_ENV=demo PHASE3_PORT=8086 make kind-phase3-gateway-forward
 
 PHASE3_ENV=test PHASE3_PORT=8087 make kind-phase3-gateway-forward
 curl https://phase3-test.tailf9cefb.ts.net:443/
 curl https://phase3-test.tailf9cefb.ts.net/
+
+
+PHASE3_ENV=qa PHASE3_PORT=8087 make kind-phase3-gateway-forward
+curl https://phase3-qa.tailf9cefb.ts.net:443/
+curl https://phase3-qa.tailf9cefb.ts.net/
 
 
 
