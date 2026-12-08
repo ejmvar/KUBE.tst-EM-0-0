@@ -156,8 +156,8 @@ curl https://phase3-test.tailf9cefb.ts.net/
 PHASE3_ENV=qa PHASE3_PORT=8087 make kind-phase3-gateway-forward
 curl https://phase3-qa.tailf9cefb.ts.net:443/
 curl https://phase3-qa.tailf9cefb.ts.net/
-
-
+qq-l230.tailf9cefb.ts.net
+phase3-qa.tailf9cefb.ts.net
 
 
 PHASE3_ENV=test make kind-phase3-service-start   !!!!!!!!!
