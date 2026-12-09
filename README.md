@@ -3,6 +3,8 @@
 For a new Linux Mint host, follow the [Phase 0 runbook](docs/phase-0-kind-lab.md).
 It includes the commands to repeat the smoke test over SSH on `acer`.
 Once kind is ready, follow [Phase 1: deploy Flask and Minihealth in two namespaces](docs/phase-1-kind-app.md).
+For the k0s track, see the [Phase 4 operator runbook](docs/phase-4-k0s-cluster-environments.md); it needs sudo and a running container runtime.
+Run `make k0s-verify` to prove the whole path from zero clusters.
 For the next step, compare [Phase 2 DNS and access options](docs/phase-2-dns-options.md).
 Use the [Phase 2 Tailscale runbook](docs/phase-2-tailscale.md) for private access by machine name.
 See [host names and access](docs/phase-2-host-names.md) for MagicDNS and alternatives.
