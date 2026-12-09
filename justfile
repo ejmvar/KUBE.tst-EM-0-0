@@ -200,10 +200,62 @@ kind-phase2-serve-https:
 kind-phase2-check-https:
     mise run kind:phase2:check-https
 
+# Explain Phase 2 without running it.
+kind-phase2-explanation:
+    @bash scripts/kind-phase2-explanation.sh
+
 # Test Phase 2 routing without a cluster or Tailscale.
 kind-phase2-test:
     bash scripts/test-kind-phase2.sh
 
-# Explain Phase 2 without running it.
-kind-phase2-explanation:
-    @bash scripts/kind-phase2-explanation.sh
+# Explain the Phase 3 gateway workflow.
+kind-phase3-explanation:
+    @bash scripts/kind-phase3-explanation.sh
+
+# Test the Phase 3 demo manifests.
+kind-phase3-test:
+    bash scripts/test-kind-phase3.sh
+
+# Deploy the Phase 3 demo.
+kind-phase3-deploy:
+    bash scripts/kind-phase3.sh deploy
+
+# Verify the Phase 3 demo.
+kind-phase3-check:
+    bash scripts/kind-phase3.sh check
+
+# Forward the Phase 3 demo to localhost.
+kind-phase3-forward:
+    bash scripts/kind-phase3.sh forward
+
+# Remove only the Phase 3 demo resources.
+kind-phase3-teardown:
+    bash scripts/kind-phase3.sh teardown
+
+# Install Envoy and the Phase 3 gateway.
+kind-phase3-gateway-install:
+    bash scripts/kind-phase3.sh gateway-install
+
+# Deploy the selected test or QA gateway.
+kind-phase3-gateway-deploy:
+    bash scripts/kind-phase3.sh gateway-deploy
+
+# Inspect the Phase 3 gateway.
+kind-phase3-gateway-check:
+    bash scripts/kind-phase3.sh gateway-check
+
+# Forward the Phase 3 gateway locally.
+kind-phase3-gateway-forward:
+    bash scripts/kind-phase3.sh gateway-forward
+
+# Remove only the Phase 3 gateway.
+kind-phase3-gateway-remove:
+    bash scripts/kind-phase3.sh gateway-remove
+
+# Serve the demo gateway privately over Tailscale HTTPS.
+kind-phase3-serve-https:
+    bash scripts/kind-phase3.sh serve-https
+
+# Check the demo through Tailscale HTTPS.
+kind-phase3-check-https:
+    bash scripts/kind-phase3.sh check-https

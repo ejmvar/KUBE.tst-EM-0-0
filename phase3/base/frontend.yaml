@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: minihealth
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: minihealth
+  template:
+    metadata:
+      labels:
+        app: minihealth
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: minihealth
+          image: localhost/phase3-minihealth:0.1.0
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            periodSeconds: 2
+          volumeMounts:
+            - name: nginx-config
+              mountPath: /etc/nginx/conf.d
+              readOnly: true
+      volumes:
+        - name: nginx-config
+          configMap:
+            name: minihealth-nginx
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: minihealth
+spec:
+  selector:
+    app: minihealth
+  ports:
+    - port: 80
+      targetPort: 80

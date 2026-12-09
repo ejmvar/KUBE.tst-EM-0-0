@@ -1,0 +1,51 @@
+["kind:phase3:explanation"]
+description = "Explain the Phase 3 gateway workflow"
+run = "bash scripts/kind-phase3-explanation.sh"
+
+["kind:phase3:test"]
+description = "Test the Phase 3 demo manifests"
+run = "bash scripts/test-kind-phase3.sh"
+
+["kind:phase3:deploy"]
+description = "Deploy the Phase 3 demo"
+run = "bash scripts/kind-phase3.sh deploy"
+
+["kind:phase3:check"]
+description = "Verify the Phase 3 demo"
+run = "bash scripts/kind-phase3.sh check"
+
+["kind:phase3:forward"]
+description = "Forward the Phase 3 demo to localhost"
+run = "bash scripts/kind-phase3.sh forward"
+
+["kind:phase3:teardown"]
+description = "Remove only Phase 3 demo resources"
+run = "bash scripts/kind-phase3.sh teardown"
+
+["kind:phase3:gateway-install"]
+description = "Install Envoy and the Phase 3 gateway"
+run = "bash scripts/kind-phase3.sh gateway-install"
+
+["kind:phase3:gateway-deploy"]
+description = "Deploy the selected test or QA gateway"
+run = "bash scripts/kind-phase3.sh gateway-deploy"
+
+["kind:phase3:gateway-check"]
+description = "Inspect the Phase 3 gateway"
+run = "bash scripts/kind-phase3.sh gateway-check"
+
+["kind:phase3:gateway-forward"]
+description = "Forward the Phase 3 gateway locally"
+run = "bash scripts/kind-phase3.sh gateway-forward"
+
+["kind:phase3:gateway-remove"]
+description = "Remove only the Phase 3 gateway"
+run = "bash scripts/kind-phase3.sh gateway-remove"
+
+["kind:phase3:serve-https"]
+description = "Serve the demo gateway privately over Tailscale HTTPS"
+run = "bash scripts/kind-phase3.sh serve-https"
+
+["kind:phase3:check-https"]
+description = "Check the demo through Tailscale HTTPS"
+run = "bash scripts/kind-phase3.sh check-https"
