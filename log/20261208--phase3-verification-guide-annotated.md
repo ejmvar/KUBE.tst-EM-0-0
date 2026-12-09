@@ -1,3 +1,8 @@
+> Archived session transcript, kept for reference only.
+> It is not runnable: the `kind-phase3-service-*` commands and
+> `scripts/kind-phase3-services.sh` mentioned below were never committed.
+> The maintained runbook is `../docs/phase-3-gateways.md`.
+
 #!/bin/bash
 #
 #
@@ -156,8 +161,6 @@ curl https://phase3-test.tailf9cefb.ts.net/
 PHASE3_ENV=qa PHASE3_PORT=8087 make kind-phase3-gateway-forward
 curl https://phase3-qa.tailf9cefb.ts.net:443/
 curl https://phase3-qa.tailf9cefb.ts.net/
-qq-l230.tailf9cefb.ts.net
-phase3-qa.tailf9cefb.ts.net
 
 
 PHASE3_ENV=test make kind-phase3-service-start   !!!!!!!!!
