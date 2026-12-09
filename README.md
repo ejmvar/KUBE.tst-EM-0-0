@@ -6,6 +6,10 @@ Once kind is ready, follow [Phase 1: deploy Flask and Minihealth in two namespac
 For the next step, compare [Phase 2 DNS and access options](docs/phase-2-dns-options.md).
 Use the [Phase 2 Tailscale runbook](docs/phase-2-tailscale.md) for private access by machine name.
 See [host names and access](docs/phase-2-host-names.md) for MagicDNS and alternatives.
+To run one release in three isolated environments behind their own gateway, follow
+[Phase 3: isolated environments behind a gateway](docs/phase-3-gateways.md). Its
+command-by-command checks are in
+[the Phase 3 verification guide](TEST-Phase3-verification-guide.md).
 To replace a disposable cluster and create a namespace from a separate
 configuration profile, see the [kind profile rebuild runbook](docs/kind-profile-rebuild.md).
 
