@@ -1,3 +1,7 @@
+["kind:phase3:explanation"]
+description = "Explain the Phase 3 gateway workflow"
+run = "bash scripts/kind-phase3-explanation.sh"
+
 ["kind:phase3:test"]
 description = "Test the Phase 3 demo manifests"
 run = "bash scripts/test-kind-phase3.sh"
