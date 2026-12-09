@@ -12,11 +12,32 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/env-load.sh"
 source "$repo/scripts/kind-common.sh"
 environment=${PHASE3_ENV:-demo}
 case "$environment" in
-    demo) namespace=em-demo; expected_replicas=1; gateway_port=8086 ;;
-    test) namespace=em-tst; expected_replicas=3; gateway_port=8087 ;;
-    qa) namespace=em-qa; expected_replicas=5; gateway_port=8088 ;;
+    demo) namespace=em-demo; expected_replicas=1; default_app_port=8096; default_gateway_port=8086 ;;
+    test) namespace=em-tst; expected_replicas=3; default_app_port=8097; default_gateway_port=8087 ;;
+    qa) namespace=em-qa; expected_replicas=5; default_app_port=8098; default_gateway_port=8088 ;;
     *) echo 'PHASE3_ENV must be demo, test, or qa.' >&2; exit 2 ;;
 esac
+
+# One local port per surface and environment. The application forward and the
+# gateway forward never share a port, so two environments can run at once.
+app_port=${PHASE3_APP_PORT:-$default_app_port}
+gateway_port=${PHASE3_GATEWAY_PORT:-$default_gateway_port}
+https_port=${PHASE3_HTTPS_PORT:-8443}
+if [[ -n ${PHASE3_PORT:-} ]]; then
+    echo 'PHASE3_PORT is deprecated: use PHASE3_APP_PORT for the application forward or PHASE3_GATEWAY_PORT for the gateway forward.' >&2
+    echo 'PHASE3_PORT only overrides the application port and is ignored by the gateway forward.' >&2
+    app_port=$PHASE3_PORT
+fi
+for port in "$app_port" "$gateway_port" "$https_port"; do
+    if [[ ! $port =~ ^[0-9]{1,5}$ ]] || (( 10#$port < 1 || 10#$port > 65535 )); then
+        echo "Invalid port: $port" >&2
+        exit 2
+    fi
+done
+if [[ $1 == forward || $1 == gateway-forward ]] && [[ $app_port == "$gateway_port" ]]; then
+    echo "PHASE3_APP_PORT and PHASE3_GATEWAY_PORT must differ: $app_port" >&2
+    exit 2
+fi
 case "$1" in
     gateway-install|serve-https|check-https)
         [[ $environment == demo ]] || { echo 'The gateway proof is available only for demo.' >&2; exit 2; }
@@ -81,11 +102,11 @@ case "$1" in
     forward)
         require_owned
         exec kubectl --context "kind-$cluster" -n "$namespace" port-forward \
-            --address 127.0.0.1 service/minihealth "${PHASE3_PORT:-8084}:80"
+            --address 127.0.0.1 service/minihealth "$app_port:80"
         ;;
     teardown)
         require_owned
-        if k -n "$namespace" get gateway "phase3-$environment" -o name 2>/dev/null | grep -q .; then
+        if [[ -n $(k -n "$namespace" get gateway "phase3-$environment" -o name --ignore-not-found 2>/dev/null) ]]; then
             echo 'Remove the Phase 3 gateway before removing the application.' >&2
             exit 1
         fi
@@ -158,7 +179,7 @@ case "$1" in
         [[ -n $service ]] || { echo 'Envoy Gateway Service not found.' >&2; exit 1; }
         [[ $service != *$'\n'* ]] || { echo 'Multiple Envoy Gateway Services found.' >&2; exit 1; }
         exec kubectl --context "kind-$cluster" -n envoy-gateway-system port-forward \
-            --address 127.0.0.1 "service/$service" "${PHASE3_GATEWAY_PORT:-$gateway_port}:80"
+            --address 127.0.0.1 "service/$service" "$gateway_port:80"
         ;;
     gateway-remove)
         require_owned
@@ -181,12 +202,13 @@ case "$1" in
             echo 'Tailscale Serve is already configured; refusing to replace any route.' >&2
             exit 1
         fi
-        export PHASE1_PORT=${PHASE3_GATEWAY_PORT:-8086}
-        export PHASE2_HTTPS_PORT=${PHASE3_HTTPS_PORT:-8443}
+        export PHASE1_PORT=$gateway_port
+        export PHASE2_HTTPS_PORT=$https_port
         exec bash "$repo/scripts/kind-phase2.sh" serve-https
         ;;
     check-https)
-        export PHASE2_HTTPS_PORT=${PHASE3_HTTPS_PORT:-8443}
+        export PHASE2_HTTPS_PORT=$https_port
+        export PHASE2_HOST=${PHASE3_HOST:-${PHASE2_HOST:-}}
         exec bash "$repo/scripts/kind-phase2.sh" check-https
         ;;
 esac

@@ -111,7 +111,9 @@ kind-phase2-explanation: # explain Phase 2 without running it
 
 .PHONY: kind-phase3-test kind-phase3-deploy kind-phase3-check kind-phase3-forward kind-phase3-teardown kind-phase3-gateway-install kind-phase3-gateway-check kind-phase3-gateway-forward kind-phase3-gateway-remove
 .PHONY: kind-phase3-serve-https kind-phase3-check-https
-.PHONY: kind-phase3-gateway-deploy
+.PHONY: kind-phase3-gateway-deploy kind-phase3-explanation
+kind-phase3-explanation: # explain the Phase 3 gateway workflow
+	@bash scripts/kind-phase3-explanation.sh
 kind-phase3-test: # test the Phase 3 demo manifests
 	bash scripts/test-kind-phase3.sh
 kind-phase3-deploy: # deploy the Phase 3 demo

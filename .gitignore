@@ -35,3 +35,7 @@ Thumbs.db
 # Compiled assets
 node_modules/
 *.min.js
+
+# Local research dumps and session transcripts are archived under log/
+/session-*.md
+/TAILNET.settings/

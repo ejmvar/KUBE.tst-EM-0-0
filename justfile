@@ -200,9 +200,17 @@ kind-phase2-serve-https:
 kind-phase2-check-https:
     mise run kind:phase2:check-https
 
+# Explain Phase 2 without running it.
+kind-phase2-explanation:
+    @bash scripts/kind-phase2-explanation.sh
+
 # Test Phase 2 routing without a cluster or Tailscale.
 kind-phase2-test:
     bash scripts/test-kind-phase2.sh
+
+# Explain the Phase 3 gateway workflow.
+kind-phase3-explanation:
+    @bash scripts/kind-phase3-explanation.sh
 
 # Test the Phase 3 demo manifests.
 kind-phase3-test:
@@ -251,7 +259,3 @@ kind-phase3-serve-https:
 # Check the demo through Tailscale HTTPS.
 kind-phase3-check-https:
     bash scripts/kind-phase3.sh check-https
-
-# Explain Phase 2 without running it.
-kind-phase2-explanation:
-    @bash scripts/kind-phase2-explanation.sh
