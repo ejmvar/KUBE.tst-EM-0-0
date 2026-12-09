@@ -52,3 +52,7 @@ the legacy root scripts. To use the previous personal tool setup on a
 configured workstation, pass `--env workstation` to mise.
 
 Run `bash scripts/test-kind-lab.sh` to test command routing without a cluster.
+
+After a host reboot, run `make boot-check` to confirm the kind and k0s clusters
+are active. To restore the clusters you enabled automatically, use
+`make boot-autostart-enable`; see the [boot recovery runbook](docs/phase-5-boot-recovery.md).
