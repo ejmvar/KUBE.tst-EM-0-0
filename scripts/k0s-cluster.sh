@@ -213,6 +213,9 @@ cmd_up() {
         return 1
     fi
 
+    # The redirect runs as this user on purpose: read the root-owned file with
+    # sudo, write the copy as the account that will use it.
+    # shellcheck disable=SC2024
     sudo cat "$K0S_DATA_DIR/pki/admin.conf" >"$K0S_KUBECONFIG"
     chmod 600 "$K0S_KUBECONFIG"
     echo "Kubeconfig: $K0S_KUBECONFIG"

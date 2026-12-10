@@ -190,7 +190,10 @@ reset_state
 bash "$repo/scripts/k0s-cluster.sh" state >"$scratch/output"
 grep -Fq 'k0s binary: absent' "$scratch/output"
 grep -Fq 'cluster API: unreachable' "$scratch/output"
-! grep -Fq ' stop ' "$CALLS"
+if grep -Fq ' stop ' "$CALLS"; then
+    echo 'down must not stop an installation that is already absent' >&2
+    exit 1
+fi
 cases=$((cases + 1))
 
 # 4. Preflight passes with the stubbed prerequisites.
@@ -261,7 +264,10 @@ reset_state
 bash "$repo/scripts/k0s-cluster.sh" install-tools >/dev/null
 : >"$STUB_INSTALL_FLAG"
 expect_failure 'k0s is already installed on this host' up
-! grep -Fq ' install controller ' "$CALLS"
+if grep -Fq ' install controller ' "$CALLS"; then
+    echo 'up must not reinstall when an installation already exists' >&2
+    exit 1
+fi
 
 # 12. Up installs the service, copies the kubeconfig, and waits for a clean node.
 reset_state
@@ -313,7 +319,10 @@ reset_state
 bash "$repo/scripts/k0s-cluster.sh" install-tools >/dev/null
 bash "$repo/scripts/k0s-cluster.sh" down >"$scratch/output"
 grep -Fq 'No k0s installation found; nothing to remove' "$scratch/output"
-! grep -Fq ' reset' "$CALLS"
+if grep -Fq ' reset' "$CALLS"; then
+    echo 'down must not reset when no installation exists' >&2
+    exit 1
+fi
 cases=$((cases + 1))
 
 # 16. Down stops, resets, removes the kubeconfig, and confirms the removal.
@@ -357,7 +366,7 @@ cases=$((cases + 1))
 reset_state
 bash "$repo/scripts/k0s-cluster.sh" install-tools >/dev/null
 : >"$CALLS"
-STUB_IMAGES=localhost/joke-app:0.1.1 K0S_ENVIRONMENTS= \
+STUB_IMAGES=localhost/joke-app:0.1.1 K0S_ENVIRONMENTS='' \
     bash "$repo/scripts/k0s-cluster.sh" verify >"$scratch/output"
 grep -Fq 'From-zero verification passed' "$scratch/output"
 grep -Fq "sudo $K0S_BIN install controller --enable-worker --no-taints" "$CALLS"
