@@ -11,6 +11,8 @@ BOOT_UNIT_NAME="$BOOT_UNIT.service"
 # Absolute $HOME and no XDG override: a sandbox that rewrites XDG_CONFIG_HOME must
 # not move the unit away from the directory systemd --user actually reads.
 BOOT_UNIT_DIR=${BOOT_UNIT_DIR:-${HOME}/.config/systemd/user}
+# Used by scripts/boot-recovery.sh through this source, not inside this file.
+# shellcheck disable=SC2034
 BOOT_UNIT_PATH="$BOOT_UNIT_DIR/$BOOT_UNIT_NAME"
 BOOT_STATE_DIR=${BOOT_STATE_DIR:-${HOME}/.local/state/em-lab}
 BOOT_ENV_FILE=${BOOT_ENV_FILE:-$BOOT_STATE_DIR/boot-recovery.env}
@@ -38,7 +40,6 @@ boot_setting() {
 
 # runtime_state prints one word: rootless-podman, docker, podman-rootful or missing.
 runtime_state() {
-    local rootless
     case "$KIND_EXPERIMENTAL_PROVIDER" in
         podman)
             command -v podman >/dev/null 2>&1 || { echo missing; return 0; }
