@@ -175,5 +175,24 @@ k0s-envs-teardown: # delete only the managed environment namespaces
 k0s-test: # test the k0s scripts and manifests without a cluster
 	mise run k0s:test
 
+# ==============================
+# boot recovery after a host reboot
+# ------------------------------
+boot-autostart-explanation: # explain the post-reboot review and autostart steps
+	@bash scripts/boot-recovery-explanation.sh
+boot-state: # report the runtime, linger, the unit, and both clusters
+	mise run boot:state
+boot-check: # print the post-reboot verdict for both clusters
+	mise run boot:check
+boot-autostart-enable: # enable the user unit that restores clusters at boot
+	mise run boot:autostart:enable
+boot-autostart-disable: # disable the autostart unit only
+	mise run boot:autostart:disable
+boot-autostart-run: # run the unit body now instead of rebooting
+	mise run boot:autostart:run
+boot-test: # test the boot-recovery scripts without a cluster
+	mise run boot:test
+
+
 help: # show available development and kind commands
 	@grep -E '^[a-zA-Z0-9_-]+:.*#' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*# "}; {printf "%-24s %s\n", $$1, $$2}'
