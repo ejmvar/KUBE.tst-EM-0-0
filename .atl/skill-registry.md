@@ -11,6 +11,7 @@
 - /home/qq/.config/kilo/skills
 - /home/qq/.claude/skills
 - /home/qq/.gemini/skills
+- /home/qq/.gemini/config/skills
 - /home/qq/.gemini/antigravity-cli/skills
 - /home/qq/.cursor/skills
 - /home/qq/.copilot/skills
@@ -75,6 +76,7 @@
 | `ios-testflight-github-actions` | Automate iOS TestFlight deployments using GitHub Actions after initial manual setup. Use when setting up CI/CD for iOS apps, automating TestFlight uploads, configuring GitHub Actions workflows for mobile apps, or establishing automated deployment pipelines for React Native, Expo, Flutter, or native iOS projects. Requires one-time manual Apple Developer setup before automation can begin. | user | `/home/qq/.config/agents/skills/manus-skills/ios-testflight-github-actions/SKILL.md` |
 | `issue-creation` | Trigger: issue creation, bug reports, feature requests, or issue approval. Create and triage GitHub issues from repository evidence. | user | `/home/qq/.config/agents/skills/issue-creation/SKILL.md` |
 | `judgment-day` | Trigger: judgment day, dual review, adversarial review, juzgar. Run explicit blind dual review with at most two scoped fix/re-judgment rounds. | user | `/home/qq/.config/agents/skills/judgment-day/SKILL.md` |
+| `kubernetes-environment-equivalence-test` | — | user | `/home/qq/.kimi-code/skills/kubernetes-environment-equivalence-test/SKILL.md` |
 | `kubernetes-environments` | Trigger: set up Kubernetes, create a cluster, deploy multiple environments. Detect existing installations and guide a safe, tested deployment. | user | `/home/qq/.config/opencode/skills/kubernetes-environments/SKILL.md` |
 | `loop-me` | Grill me about specs for the workflows I want to build, within this workspace. | user | `/home/qq/.agents/skills/loop-me/SKILL.md` |
 | `merge` | Commit, rebase, and merge the current branch. | user | `/home/qq/.claude/skills/merge/SKILL.md` |

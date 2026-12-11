@@ -183,6 +183,13 @@ touches nothing else.
   order impossible.
 - Runner parity: 9 mise tasks, 9 Make recipes, 9 Just recipes.
 - `shellcheck -S warning -x -P scripts`: clean on both new scripts.
-- The creation of a real VM is **NOT** recorded here yet: the host installs are
-  outside this repository, and the first live run still has to be recorded with
-  the host OS and the `virt-install` output.
+- The first live creation succeeded on 2026-12-11 on `qq-l230` (Linux Mint 22.3):
+  `virt-install --import` printed `created lab-k0s` and the guest came up at
+  `192.168.122.81`. The full transcript, the failing attempt, and the guest state
+  are recorded in
+  [`vm-virt/00-INSTALL-qemu_virt-07--live-create-evidence.md`](../vm-virt/00-INSTALL-qemu_virt-07--live-create-evidence.md).
+- Guest state after cloud-init: Ubuntu 24.04.5 LTS, `cgroup2fs`, `sudo -n` ok,
+  `cloud-init status: done`, `podman` present, 7.8 GiB RAM, 35.7 GiB free on
+  `/var/lib`. Every `k0s-cluster-preflight` threshold is satisfied.
+- Still **not** proven: the k0s cluster itself. Creating the guest proves the VM,
+  not the cluster; the Phase 4 runbook inside the guest is the next step.

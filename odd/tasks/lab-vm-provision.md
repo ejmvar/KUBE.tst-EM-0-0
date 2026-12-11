@@ -24,9 +24,10 @@ S3. "1 crear los scripts / 2 yo los ejecuto, dame los pasos detallados" — scri
       Route: inline. Evidence: L3, L4.
 - [x] T4 (S3) Runbook `docs/phase-6-lab-vm.md` plus the README entry.
       Route: inline. Evidence: L3.
-- [ ] T5 (S1) Live creation of the guest on qq-l230.
-      Blocked outside this sandbox: creation needs the host packages, `/var/lib`
-      writes with sudo, and the user's SSH key.
+- [x] T5 (S1) Live creation of the guest on qq-l230.
+      Route: the user ran the scripted steps. Evidence: L6.
+- [x] T6 (S1) Manual trail preserved under `vm-virt/` with its README and the
+      recorded transcript. Route: inline. Evidence: L6.
 
 ## Log
 
@@ -56,3 +57,15 @@ L5. (user, verbatim, root cause of the failed manual attempt)
     `sg -c` takes one string, so every flag went to `sg` and virt-install ran with
     no arguments. `--location` was also wrong: a cloud image is a finished disk,
     so the workflow uses `--import`.
+
+L6. (evidence, live) `virt-install --import` printed `created lab-k0s` and the
+    guest answered at 192.168.122.81 on 2026-12-11. Guest: Ubuntu 24.04.5 LTS,
+    cgroup2fs, sudo -n ok, cloud-init done, podman present, 7.8 GiB RAM, 35.7 GiB
+    free on /var/lib. Transcript and the failing attempt are in
+    vm-virt/00-INSTALL-qemu_virt-07--live-create-evidence.md.
+
+L7. (note) In the sandbox that produced these commits, `sg` fails with
+    "setgroups: Operation not permitted", so the script's group retry cannot work
+    there and it reports the re-login message instead. In a normal terminal the
+    retry works. The k0s cluster is still unproven; the guest was verified over
+    SSH without writing to known_hosts.
