@@ -259,3 +259,39 @@ kind-phase3-serve-https:
 # Check the demo through Tailscale HTTPS.
 kind-phase3-check-https:
     bash scripts/kind-phase3.sh check-https
+
+# Explain the lab VM workflow.
+vm-explanation:
+    @bash scripts/vm-provision-explanation.sh
+
+# Report libvirt, the network, the disk, the VM, and its address.
+vm-state:
+    mise run vm:state
+
+# Check every prerequisite for the lab VM.
+vm-preflight:
+    mise run vm:preflight
+
+# Write the cloud-init file from an SSH public key.
+vm-user-data:
+    mise run vm:user-data
+
+# Copy the cloud image into the libvirt pool and resize it.
+vm-stage:
+    mise run vm:stage
+
+# Create the lab VM with virt-install --import.
+vm-create:
+    mise run vm:create
+
+# Print the guest IPv4 address.
+vm-ip:
+    mise run vm:ip
+
+# Destroy the lab VM and remove its storage.
+vm-destroy:
+    mise run vm:destroy
+
+# Test the VM scripts without libvirt or a VM.
+vm-test:
+    mise run vm:test

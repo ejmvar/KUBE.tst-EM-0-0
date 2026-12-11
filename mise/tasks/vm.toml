@@ -1,0 +1,35 @@
+["vm:explanation"]
+description = "Explain the lab VM workflow without running it"
+run = "bash scripts/vm-provision-explanation.sh"
+
+["vm:state"]
+description = "Report libvirt, the network, the disk, the VM, and its address"
+run = "bash scripts/vm-provision.sh state"
+
+["vm:preflight"]
+description = "Check every prerequisite for the lab VM read-only"
+run = "bash scripts/vm-provision.sh preflight"
+
+["vm:user-data"]
+description = "Write the cloud-init file from an SSH public key"
+run = "bash scripts/vm-provision.sh user-data"
+
+["vm:stage"]
+description = "Copy the cloud image into the libvirt pool and resize it"
+run = "bash scripts/vm-provision.sh stage"
+
+["vm:create"]
+description = "Create the lab VM from the staged disk with virt-install --import"
+run = "bash scripts/vm-provision.sh create"
+
+["vm:ip"]
+description = "Print the guest IPv4 address, waiting for the lease"
+run = "bash scripts/vm-provision.sh ip"
+
+["vm:destroy"]
+description = "Destroy the lab VM and remove its storage"
+run = "bash scripts/vm-provision.sh destroy"
+
+["vm:test"]
+description = "Test the VM scripts without libvirt, sudo, or a VM"
+run = "bash scripts/test-vm-provision.sh"

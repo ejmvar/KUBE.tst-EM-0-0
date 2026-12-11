@@ -50,3 +50,7 @@ the legacy root scripts. To use the previous personal tool setup on a
 configured workstation, pass `--env workstation` to mise.
 
 Run `bash scripts/test-kind-lab.sh` to test command routing without a cluster.
+
+The k0s track needs a Linux host with `sudo`; to create one as a libvirt/KVM guest,
+follow the [lab VM runbook](docs/phase-6-lab-vm.md) and start with `make vm-preflight`.
+
