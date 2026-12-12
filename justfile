@@ -319,3 +319,35 @@ k0s-envs-teardown:
 # Test the k0s scripts and manifests without a cluster.
 k0s-test:
     mise run k0s:test
+
+# Explain Phase 2 without running it.
+kind-phase2-explanation:
+    @bash scripts/kind-phase2-explanation.sh
+
+# Explain the post-reboot review and autostart steps.
+boot-autostart-explanation:
+    @bash scripts/boot-recovery-explanation.sh
+
+# Report the runtime, linger, the unit, and both clusters.
+boot-state:
+    mise run boot:state
+
+# Print the post-reboot verdict for both clusters.
+boot-check:
+    mise run boot:check
+
+# Enable the user unit that restores clusters at boot.
+boot-autostart-enable:
+    mise run boot:autostart:enable
+
+# Disable the autostart unit only.
+boot-autostart-disable:
+    mise run boot:autostart:disable
+
+# Run the unit body now instead of rebooting.
+boot-autostart-run:
+    mise run boot:autostart:run
+
+# Test the boot-recovery scripts without a cluster.
+boot-test:
+    mise run boot:test

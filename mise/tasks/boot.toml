@@ -1,0 +1,27 @@
+["boot:explanation"]
+description = "Explain the post-reboot review and autostart steps without running them"
+run = "bash scripts/boot-recovery-explanation.sh"
+
+["boot:state"]
+description = "Report the runtime, linger, the unit, and both clusters read-only"
+run = "bash scripts/boot-recovery.sh state"
+
+["boot:check"]
+description = "Print the post-reboot verdict for both clusters read-only"
+run = "bash scripts/boot-recovery.sh check"
+
+["boot:autostart:enable"]
+description = "Enable the user unit that restores the clusters you enable at boot"
+run = "bash scripts/boot-recovery.sh enable"
+
+["boot:autostart:disable"]
+description = "Disable the autostart user unit without touching clusters or linger"
+run = "bash scripts/boot-recovery.sh disable"
+
+["boot:autostart:run"]
+description = "Run the unit body now to verify it without rebooting"
+run = "bash scripts/boot-recovery.sh run-unit"
+
+["boot:test"]
+description = "Test the boot-recovery scripts without a runtime, systemd, or cluster"
+run = "bash scripts/test-boot-recovery.sh"
