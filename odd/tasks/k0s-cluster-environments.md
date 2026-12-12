@@ -92,11 +92,17 @@ L9. (evidence, live) First live run on 2026-12-12 in the libvirt guest
     never answers. Suite: 24 cases. The four environment namespaces and the reboot
     check are still to be recorded.
 
-L10. (evidence, live, 2026-12-12) After a real reboot of the host that cold-booted
-    the guest, with no manual step inside it: k0scontroller active and enabled with
+L10. (evidence, live, 2026-12-12) After `sudo reboot` inside the guest, with no
+    manual step afterwards: k0scontroller active and enabled with
     a fresh PID, `Kube-api probing successful: true`, 6443/9443 listening, node
     lab-k0s Ready (control-plane), namespaces em-dev/em-test/em-qa/em-prod Active.
     `mise run k0s:envs:check` passed for all four: 2/2 pods Ready, 2 endpoints,
     cluster DNS answered 'Ok'. This closes the reboot gap T7 left open.
     Observation: the check prints `v1 Endpoints is deprecated in v1.33+`; the
     EndpointSlice migration is a follow-up, and the check still passes.
+
+L11. (correction, user) The reboots in this log were guest reboots, not host
+    reboots: "el reboot fue en el guest". An earlier version of L10 said the host
+    had rebooted; that was wrong and is corrected here. The proof offered then was
+    `uptime -p` reporting three minutes, read inside the guest, so it described the
+    guest and said nothing about the host.
