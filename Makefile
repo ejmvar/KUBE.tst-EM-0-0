@@ -140,5 +140,40 @@ kind-phase3-check-https: # check the demo through Tailscale HTTPS
 	bash scripts/kind-phase3.sh check-https
 
 
+# ==============================
+# k0s cluster and environments
+# ------------------------------
+k0s-cluster-explanation: # explain the k0s cluster workflow
+	@bash scripts/k0s-cluster-explanation.sh
+k0s-cluster-state: # report the k0s host, binary, service, and cluster read-only
+	mise run k0s:cluster:state
+k0s-cluster-preflight: # check host, tools, sudo, cgroup, memory, disk, ports
+	mise run k0s:cluster:preflight
+k0s-cluster-install-tools: # download and verify the pinned k0s binary
+	mise run k0s:cluster:install-tools
+k0s-cluster-up: # install and start the single-node k0s cluster
+	mise run k0s:cluster:up
+k0s-cluster-check: # verify the k0s cluster without changing it
+	mise run k0s:cluster:check
+k0s-cluster-down: # stop, reset, and remove the local k0s kubeconfig
+	mise run k0s:cluster:down
+k0s-cluster-smoke: # create, check, and delete a disposable k0s cluster
+	mise run k0s:cluster:smoke
+k0s-verify: # prove the whole path from zero clusters and back
+	mise run k0s:verify
+
+k0s-envs-explanation: # explain the k0s environment workflow
+	@bash scripts/k0s-envs-explanation.sh
+k0s-envs-build: # build the app image and import it into k0s
+	mise run k0s:envs:build
+k0s-envs-deploy: # deploy dev, test, qa, and prod with two pods each
+	mise run k0s:envs:deploy
+k0s-envs-check: # verify two Ready pods and Service DNS per environment
+	mise run k0s:envs:check
+k0s-envs-teardown: # delete only the managed environment namespaces
+	mise run k0s:envs:teardown
+k0s-test: # test the k0s scripts and manifests without a cluster
+	mise run k0s:test
+
 help: # show available development and kind commands
 	@grep -E '^[a-zA-Z0-9_-]+:.*#' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*# "}; {printf "%-24s %s\n", $$1, $$2}'

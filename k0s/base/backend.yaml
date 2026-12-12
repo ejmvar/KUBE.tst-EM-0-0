@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: joke-app
+  labels:
+    app: joke-app
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: joke-app
+  template:
+    metadata:
+      labels:
+        app: joke-app
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: joke-app
+          image: localhost/joke-app:0.1.1
+          imagePullPolicy: Never
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 2
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: joke-app
+  labels:
+    app: joke-app
+spec:
+  selector:
+    app: joke-app
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080

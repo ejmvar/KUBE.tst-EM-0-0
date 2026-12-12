@@ -1,0 +1,16 @@
+# Partial k0s configuration for the single-node lab cluster.
+#
+# k0s merges a partial config with its documented defaults, so only the values
+# that matter for this lab are set here. Validate before installing:
+#   .k0s/bin/k0s config validate --config k0s/k0s.yaml
+apiVersion: k0s.k0sproject.io/v1beta1
+kind: ClusterConfig
+metadata:
+  name: em-k0s-00
+spec:
+  api:
+    port: 6443
+  storage:
+    type: etcd
+  telemetry:
+    enabled: false
