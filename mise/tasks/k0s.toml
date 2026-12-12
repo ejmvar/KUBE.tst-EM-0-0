@@ -1,0 +1,59 @@
+["k0s:cluster:explanation"]
+description = "Explain the k0s cluster workflow without running it"
+run = "bash scripts/k0s-cluster-explanation.sh"
+
+["k0s:cluster:state"]
+description = "Report the host, k0s binary, service, and cluster read-only"
+run = "bash scripts/k0s-cluster.sh state"
+
+["k0s:cluster:preflight"]
+description = "Check host, tools, sudo, cgroup, memory, disk, ports, and image engine"
+run = "bash scripts/k0s-cluster.sh preflight"
+
+["k0s:cluster:install-tools"]
+description = "Download the pinned k0s binary, verify its checksum, and validate the config"
+run = "bash scripts/k0s-cluster.sh install-tools"
+
+["k0s:cluster:up"]
+description = "Install and start the single-node k0s cluster"
+run = "bash scripts/k0s-cluster.sh up"
+
+["k0s:cluster:check"]
+description = "Verify the running k0s cluster without changing it"
+run = "bash scripts/k0s-cluster.sh check"
+
+["k0s:cluster:down"]
+description = "Stop and reset k0s, then remove the local kubeconfig"
+run = "bash scripts/k0s-cluster.sh down"
+
+["k0s:cluster:smoke"]
+description = "Create, check, and delete a disposable k0s cluster"
+run = "bash scripts/k0s-cluster.sh smoke"
+
+["k0s:verify"]
+description = "Prove the whole path from zero clusters to four environments and back"
+run = "bash scripts/k0s-cluster.sh verify"
+
+["k0s:envs:explanation"]
+description = "Explain the k0s environment workflow without running it"
+run = "bash scripts/k0s-envs-explanation.sh"
+
+["k0s:envs:build"]
+description = "Build the app image and import it into the k0s containerd"
+run = "bash scripts/k0s-envs.sh build"
+
+["k0s:envs:deploy"]
+description = "Deploy dev, test, qa, and prod with two pods each"
+run = "bash scripts/k0s-envs.sh deploy"
+
+["k0s:envs:check"]
+description = "Verify two Ready pods and Service DNS in each environment"
+run = "bash scripts/k0s-envs.sh check"
+
+["k0s:envs:teardown"]
+description = "Delete only the managed environment namespaces"
+run = "bash scripts/k0s-envs.sh teardown"
+
+["k0s:test"]
+description = "Test the k0s scripts and manifests without a cluster"
+run = "bash scripts/test-k0s-cluster.sh && bash scripts/test-k0s-envs.sh"
