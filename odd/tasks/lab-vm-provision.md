@@ -70,8 +70,9 @@ L7. (note) In the sandbox that produced these commits, `sg` fails with
     retry works. The k0s cluster is still unproven; the guest was verified over
     SSH without writing to known_hosts.
 
-L8. (evidence, live, 2026-12-12) `make vm-autostart` then a real host reboot:
-    `virsh list --all` reported lab-k0s running on the first boot slot and SSH
-    answered on the same lease. Before autostart, the same reboot left the domain
-    shut off and SSH answered "No route to host", which is why the start and
-    autostart actions exist.
+L8. (correction, user) The reboots here were guest reboots, not host reboots:
+    "hice manualmente mise r vm:autostart y luego en guest sudo reboot". An earlier
+    version of this entry claimed autostart had been proven by a host reboot; it was
+    wrong. `vm:autostart` sets a host-level property and can only take effect when
+    the host boots, so a guest reboot does not exercise it. Autostart stays unproven
+    until a host reboot happens without a manual start.

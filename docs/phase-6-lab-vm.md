@@ -226,11 +226,14 @@ touches nothing else.
 - Guest state after cloud-init: Ubuntu 24.04.5 LTS, `cgroup2fs`, `sudo -n` ok,
   `cloud-init status: done`, `podman` present, 7.8 GiB RAM, 35.7 GiB free on
   `/var/lib`. Every `k0s-cluster-preflight` threshold is satisfied.
-- Autostart was proven on 2026-12-12: after `make vm-autostart` and a real reboot
-  of the host, `virsh list --all` reported `lab-k0s` `running` on the first boot
-  slot, and SSH answered on the same lease. Before that, the same reboot left the
-  domain shut off and SSH answered `No route to host`, which is what motivated the
-  start and autostart actions.
+- **Autostart is not yet proven.** `make vm-autostart` was run and the guest was
+  then rebooted with `sudo reboot` inside it; the guest came back. A guest reboot
+  cannot exercise autostart, because autostart only acts when the *host* boots and
+  libvirt starts the domain. Proving it needs a host reboot with no manual step.
+  The first failure in this sequence, SSH answering `No route to host` after a
+  guest reboot, motivated the start and autostart actions but does not explain
+  itself: nothing was captured about the domain state at that moment, because the
+  shell running these notes had no access to the libvirt socket.
 - The k0s cluster came back by itself inside that guest, with no manual step:
   `k0scontroller` `active`/`enabled`, API probing, both ports listening, node
   `Ready`, and the four environment namespaces `Active`. `mise run k0s:envs:check`
