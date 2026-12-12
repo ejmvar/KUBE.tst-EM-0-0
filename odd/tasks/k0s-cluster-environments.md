@@ -91,3 +91,12 @@ L9. (evidence, live) First live run on 2026-12-12 in the libvirt guest
     Two cases added: up survives a cold API, up fails with the hint when the API
     never answers. Suite: 24 cases. The four environment namespaces and the reboot
     check are still to be recorded.
+
+L10. (evidence, live, 2026-12-12) After a real reboot of the host that cold-booted
+    the guest, with no manual step inside it: k0scontroller active and enabled with
+    a fresh PID, `Kube-api probing successful: true`, 6443/9443 listening, node
+    lab-k0s Ready (control-plane), namespaces em-dev/em-test/em-qa/em-prod Active.
+    `mise run k0s:envs:check` passed for all four: 2/2 pods Ready, 2 endpoints,
+    cluster DNS answered 'Ok'. This closes the reboot gap T7 left open.
+    Observation: the check prints `v1 Endpoints is deprecated in v1.33+`; the
+    EndpointSlice migration is a follow-up, and the check still passes.

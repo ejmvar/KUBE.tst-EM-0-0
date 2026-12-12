@@ -186,8 +186,25 @@ What the first live run proved and what it broke:
   `sudo journalctl -u k0scontroller` named on timeout.
 - After the fix the same host reports a Ready node with no taints.
 
-Still **not** recorded: the four environment namespaces and the reboot check on
-this host.
+The environment and reboot checks were recorded on 2026-12-12 on the same guest,
+after a real reboot of the host that forced a cold boot of the guest:
+
+- `mise run k0s:envs:deploy` created `em-dev`, `em-test`, `em-qa`, and `em-prod`,
+  each running two pods.
+- `mise run k0s:envs:check` passed in all four:
+  `em-<environment> check passed: 2/2 pods Ready, 2 endpoints, and cluster DNS
+  answered 'Ok'.` and `Environment check passed: dev, test, qa, prod each run
+  2 pods.`
+- After the reboot, without any manual step inside the guest: `systemctl` reports
+  `k0scontroller` `active` and `enabled` with a fresh PID, `k0s status` reports
+  `Kube-api probing successful: true`, ports 6443 and 9443 listen, the node is
+  `Ready`, the four namespaces are `Active`, and the same environment check passes
+  with 2/2 Ready pods per namespace.
+
+Known warning, not a failure: the environment check prints `Warning: v1 Endpoints
+is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice`. The check still
+reads `/health` and `/health/hostname` through cluster DNS and passes; migrating
+the endpoints lookup is a follow-up, not part of this record.
 
 ## If something fails
 
