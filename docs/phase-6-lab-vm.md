@@ -36,6 +36,8 @@ Each Make and Just recipe uses hyphens where the mise task uses colons.
 | Write cloud-init | `mise run vm:user-data` | `make vm-user-data` | `just vm-user-data` |
 | Stage and resize the disk | `mise run vm:stage` | `make vm-stage` | `just vm-stage` |
 | Create the VM | `mise run vm:create` | `make vm-create` | `just vm-create` |
+| Start a shut-off VM | `mise run vm:start` | `make vm-start` | `just vm-start` |
+| Autostart with the host | `mise run vm:autostart` | `make vm-autostart` | `just vm-autostart` |
 | Read the guest address | `mise run vm:ip` | `make vm-ip` | `just vm-ip` |
 | Remove the VM | `mise run vm:destroy` | `make vm-destroy` | `just vm-destroy` |
 | Test without a VM | `mise run vm:test` | `make vm-test` | `just vm-test` |
@@ -138,6 +140,39 @@ This step is where a hand-written command usually breaks:
 **Verify it worked.** One address on stdout. If it fails,
 `virsh -c qemu:///system console lab-k0s` shows the boot. First boot runs
 cloud-init, which installs packages; give it a minute.
+
+## Step 6b: bring the guest back after a reboot
+
+**Objective.** Start the domain again and follow its boot when SSH stops answering.
+
+**Do it.** `make vm-state` first, then `make vm-start` if it reports `shut-off`.
+
+**Verify it worked.** `started lab-k0s`, then the console hint and the address. If
+there is no lease yet, `virsh -c qemu:///system console lab-k0s` shows the boot
+itself; leave that console with `Ctrl-]`.
+
+A libvirt domain does not start with the host unless it was marked:
+
+```bash
+make vm-autostart            # starts the VM when the host boots
+make vm-autostart VM_OFF=1   # or: virsh autostart --disable lab-k0s
+```
+
+Autostarting the VM is not the same as restarting k0s inside it: k0s installs its
+own system unit and comes back on its own once the guest is running.
+
+**Failure reading.** `No route to host` with `ip neigh` showing `FAILED` for the
+guest address means the domain is not running or the network is down, not that
+SSH is misconfigured:
+
+| Symptom | Meaning | Fix |
+|---|---|---|
+| `vm-state` says `shut-off` | the domain is off | `make vm-start` |
+| `vm-state` says `running`, still no route | the network is inactive | `make vm-state` reports `network (default)`; `sudo virsh net-start default` |
+| `running` and network active, no lease | the guest is still booting or DHCP failed | `virsh -c qemu:///system console lab-k0s` |
+
+Do not `virsh destroy` a running domain to "fix" this: it is a hard power cut.
+Force-start only applies when the domain is shut off, and `make vm-start` is that.
 
 ## Step 7: run the k0s track inside the guest
 

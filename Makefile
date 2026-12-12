@@ -155,6 +155,10 @@ vm-stage: # copy the cloud image into the libvirt pool and resize it
 	mise run vm:stage
 vm-create: # create the lab VM with virt-install --import
 	mise run vm:create
+vm-start: # start an existing VM that is shut off
+	mise run vm:start
+vm-autostart: # mark the VM to start when the host boots
+	mise run vm:autostart
 vm-ip: # print the guest IPv4 address
 	mise run vm:ip
 vm-destroy: # destroy the lab VM and remove its storage

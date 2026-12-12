@@ -31,7 +31,12 @@ case $cmd in
         [[ ${STUB_NETWORK:-active} == absent ]] && exit 1
         printf 'Name: default\nActive: %s\n' "$([[ ${STUB_NETWORK:-active} == active ]] && echo yes || echo no)"
         ;;
-    domstate) [[ ${STUB_VM:-absent} == absent ]] && exit 1; echo "${STUB_VM_STATE:-running}" ;;
+    domstate)
+        [[ ${STUB_VM:-absent} == absent ]] && exit 1
+        # virsh prints "shut off" with a space; keep the stub faithful.
+        [[ ${STUB_VM_STATE:-running} == shut-off ]] && { echo 'shut off'; exit 0; }
+        echo "${STUB_VM_STATE:-running}"
+        ;;
     domifaddr)
         [[ ${STUB_IP:-} == '' ]] && exit 1
         # Real format: Name, MAC address, Protocol, Address.
@@ -285,6 +290,57 @@ if run invalid >"$scratch/out" 2>&1; then
 fi
 grep -Fq 'Usage: bash scripts/vm-provision.sh' "$scratch/out"
 test ! -s "$CALLS"
+cases=$((cases + 1))
+
+# 20. start refuses a VM that does not exist.
+reset_stubs
+if run start >"$scratch/out" 2>&1; then
+    echo 'start must refuse an absent VM' >&2
+    exit 1
+fi
+grep -Fq 'run the create action first' "$scratch/out"
+cases=$((cases + 1))
+
+# 21. start boots a shut-off VM and shows how to follow the console.
+reset_stubs
+: >"$CALLS"
+STUB_VM=present STUB_VM_STATE=shut-off run start >"$scratch/out"
+grep -Fq "started $VM_NAME" "$scratch/out"
+grep -Fq 'virsh' "$CALLS" && grep -Fq ' start ' "$CALLS"
+grep -Fq 'console: virsh -c ' "$scratch/out"
+grep -Fq "console $VM_NAME" "$scratch/out"
+cases=$((cases + 1))
+
+# 22. start is a no-op on a running VM: it must not restart it.
+reset_stubs
+: >"$CALLS"
+STUB_VM=present STUB_VM_STATE=running run start >"$scratch/out"
+grep -Fq 'already running' "$scratch/out"
+if grep -Fq ' start ' "$CALLS"; then
+    echo 'start must not restart a running VM' >&2
+    exit 1
+fi
+cases=$((cases + 1))
+
+# 23. autostart marks the VM for the host boot, and off disables it.
+reset_stubs
+: >"$CALLS"
+STUB_VM=present run autostart >"$scratch/out"
+grep -Fq "autostart enabled for $VM_NAME" "$scratch/out"
+grep -Fq 'autostart lab-test' "$CALLS"
+: >"$CALLS"
+STUB_VM=present run autostart off >"$scratch/out"
+grep -Fq "autostart disabled for $VM_NAME" "$scratch/out"
+grep -Fq 'autostart --disable lab-test' "$CALLS"
+cases=$((cases + 1))
+
+# 24. autostart refuses an absent VM instead of inventing one.
+reset_stubs
+if run autostart >"$scratch/out" 2>&1; then
+    echo 'autostart must refuse an absent VM' >&2
+    exit 1
+fi
+grep -Fq "no VM named $VM_NAME" "$scratch/out"
 cases=$((cases + 1))
 
 echo "$cases vm provision cases passed"

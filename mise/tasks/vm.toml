@@ -22,6 +22,14 @@ run = "bash scripts/vm-provision.sh stage"
 description = "Create the lab VM from the staged disk with virt-install --import"
 run = "bash scripts/vm-provision.sh create"
 
+["vm:start"]
+description = "Start an existing VM that is shut off and report its address"
+run = "bash scripts/vm-provision.sh start"
+
+["vm:autostart"]
+description = "Mark the VM to start when the host boots"
+run = "bash scripts/vm-provision.sh autostart"
+
 ["vm:ip"]
 description = "Print the guest IPv4 address, waiting for the lease"
 run = "bash scripts/vm-provision.sh ip"

@@ -284,6 +284,14 @@ vm-stage:
 vm-create:
     mise run vm:create
 
+# Start an existing VM that is shut off.
+vm-start:
+    mise run vm:start
+
+# Mark the VM to start when the host boots.
+vm-autostart:
+    mise run vm:autostart
+
 # Print the guest IPv4 address.
 vm-ip:
     mise run vm:ip

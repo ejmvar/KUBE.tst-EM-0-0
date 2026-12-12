@@ -8,13 +8,15 @@ source "$repo/scripts/vm-provision-common.sh"
 
 usage() {
     cat >&2 <<'TEXT'
-Usage: bash scripts/vm-provision.sh {state|preflight|user-data|stage|create|ip|destroy}
+Usage: bash scripts/vm-provision.sh {state|preflight|user-data|stage|create|start|ip|autostart|destroy}
 
   state       Report libvirt, the network, the image, the disk, the VM, and its IP.
   preflight   Check everything the other actions need. Read-only, exits 1 on a failure.
   user-data   Write the cloud-init file from an SSH public key.
   stage       Copy the cloud image into the libvirt pool and resize it (needs sudo).
   create      Create the VM with virt-install --import. Refuses an existing VM.
+  start       Start an existing VM that is shut off. Reports the address after.
+  autostart   Mark the VM to start when the host boots, or report that state.
   ip          Print the guest IPv4 address, waiting up to VM_IP_WAIT seconds.
   destroy     Undefine the VM and remove its disk. Needs VM_ASSUME_YES=yes.
 
@@ -225,6 +227,35 @@ cmd_create() {
     cmd_ip || echo "the guest has no lease yet; run the ip action in a moment"
 }
 
+cmd_start() {
+    local state
+    state=$(vm_state)
+    case $state in
+        running) echo "$VM_NAME is already running" ;;
+        absent) fail "no VM named $VM_NAME; run the create action first" ;;
+        shut-off)
+            v start "$VM_NAME" >/dev/null
+            echo "started $VM_NAME"
+            ;;
+        *) fail "cannot start $VM_NAME in state: $state" ;;
+    esac
+    echo "console: virsh -c $VM_CONNECT console $VM_NAME  (leave with Ctrl-])"
+    cmd_ip || echo "no lease yet; the guest is still booting"
+}
+
+cmd_autostart() {
+    local state=${1:-on}
+    [[ $(vm_state) == absent ]] && fail "no VM named $VM_NAME"
+    if [[ $state == off ]]; then
+        v autostart --disable "$VM_NAME" >/dev/null
+        echo "autostart disabled for $VM_NAME"
+        return 0
+    fi
+    v autostart "$VM_NAME" >/dev/null
+    echo "autostart enabled for $VM_NAME; it starts when the host boots"
+    echo "note: the host-level k0s inside the guest starts by itself, this only starts the VM."
+}
+
 cmd_ip() {
     local waited=0 ip
     while ((waited < VM_IP_WAIT)); do
@@ -259,6 +290,8 @@ case "${1:-}" in
     user-data) shift; cmd_user_data "${1:-}" ;;
     stage) cmd_stage ;;
     create) cmd_create ;;
+    start) cmd_start ;;
+    autostart) shift; cmd_autostart "${1:-on}" ;;
     ip) cmd_ip ;;
     destroy) cmd_destroy ;;
     *) usage; exit 2 ;;
