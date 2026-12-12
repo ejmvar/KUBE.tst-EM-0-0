@@ -39,3 +39,6 @@ node_modules/
 # Local research dumps and session transcripts are archived under log/
 /session-*.md
 /TAILNET.settings/
+
+# k0s workflow state: kubeconfig, tools, image bundles
+.k0s/
