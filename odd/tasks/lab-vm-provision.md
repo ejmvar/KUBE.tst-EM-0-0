@@ -69,3 +69,9 @@ L7. (note) In the sandbox that produced these commits, `sg` fails with
     there and it reports the re-login message instead. In a normal terminal the
     retry works. The k0s cluster is still unproven; the guest was verified over
     SSH without writing to known_hosts.
+
+L8. (evidence, live, 2026-12-12) `make vm-autostart` then a real host reboot:
+    `virsh list --all` reported lab-k0s running on the first boot slot and SSH
+    answered on the same lease. Before autostart, the same reboot left the domain
+    shut off and SSH answered "No route to host", which is why the start and
+    autostart actions exist.

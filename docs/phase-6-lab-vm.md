@@ -226,5 +226,13 @@ touches nothing else.
 - Guest state after cloud-init: Ubuntu 24.04.5 LTS, `cgroup2fs`, `sudo -n` ok,
   `cloud-init status: done`, `podman` present, 7.8 GiB RAM, 35.7 GiB free on
   `/var/lib`. Every `k0s-cluster-preflight` threshold is satisfied.
-- Still **not** proven: the k0s cluster itself. Creating the guest proves the VM,
-  not the cluster; the Phase 4 runbook inside the guest is the next step.
+- Autostart was proven on 2026-12-12: after `make vm-autostart` and a real reboot
+  of the host, `virsh list --all` reported `lab-k0s` `running` on the first boot
+  slot, and SSH answered on the same lease. Before that, the same reboot left the
+  domain shut off and SSH answered `No route to host`, which is what motivated the
+  start and autostart actions.
+- The k0s cluster came back by itself inside that guest, with no manual step:
+  `k0scontroller` `active`/`enabled`, API probing, both ports listening, node
+  `Ready`, and the four environment namespaces `Active`. `mise run k0s:envs:check`
+  passed in all four with 2/2 Ready pods. That evidence lives in the
+  [Phase 4 runbook](phase-4-k0s-cluster-environments.md).
