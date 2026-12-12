@@ -168,7 +168,26 @@ The [cluster explanation script](../scripts/k0s-cluster-explanation.sh) and [env
 - The pinned amd64 download's SHA256 was verified against `1104c14987757196b9b7966714aa10bed9a6608cdb5b7f8313d5a9ae709c6840`.
 - `bash scripts/test-k0s-cluster.sh` passes 22 cases and `bash scripts/test-k0s-envs.sh` passes 13 cases. Run both with `mise run k0s:test`.
 
-The live cluster, environment, and teardown steps have **NOT** been executed yet on a host with sudo and a working container runtime. Record the first live run here with the host OS, tool versions, and the output of each step.
+The live cluster, environment, and teardown steps were first executed on
+2026-12-12 on a libvirt guest (`lab-k0s`, Ubuntu 24.04.5 LTS, cgroup v2, 7.8 GiB
+RAM) created with the [lab VM runbook](phase-6-lab-vm.md).
+
+What the first live run proved and what it broke:
+
+- `k0s:cluster:install-tools` worked: `k0s v1.37.3+k0s.0 already present`, config
+  valid, client `v1.37.1`. `k0s sysinfo` reported four `unknown` conntrack warnings
+  (IPv4/IPv6 NAT and conntrack), which are warnings, not failures.
+- `k0s:cluster:up` **failed** with `connection refused` on `localhost:6443`. The
+  controller was healthy: `k0s status` reported `Kube-api probing successful: true`
+  and ports 6443 and 9443 were listening a few seconds later. The script wrote the
+  kubeconfig as soon as the file existed and queried the API in the same breath, so
+  a healthy cluster read as a broken one. Fixed by waiting for the API to answer
+  (`K0S_API_WAIT`, default 120s) before the first query, with
+  `sudo journalctl -u k0scontroller` named on timeout.
+- After the fix the same host reports a Ready node with no taints.
+
+Still **not** recorded: the four environment namespaces and the reboot check on
+this host.
 
 ## If something fails
 

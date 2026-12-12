@@ -26,6 +26,7 @@ K0S_API_PORT=${K0S_API_PORT:-6443}
 K0S_API_ALT_PORT=${K0S_API_ALT_PORT:-9443}
 K0S_BOOTSTRAP_WAIT=${K0S_BOOTSTRAP_WAIT:-180}
 K0S_READY_WAIT=${K0S_READY_WAIT:-180s}
+K0S_API_WAIT=${K0S_API_WAIT:-120}
 K0S_ROLLOUT_WAIT=${K0S_ROLLOUT_WAIT:-180s}
 K0S_NAMESPACE_WAIT=${K0S_NAMESPACE_WAIT:-180s}
 K0S_MIN_MEMORY_GB=${K0S_MIN_MEMORY_GB:-4}
@@ -71,6 +72,23 @@ require_cluster() {
         echo "The k0s API in $K0S_KUBECONFIG is not reachable. Run k0s:cluster:check." >&2
         return 1
     fi
+}
+
+# wait_api polls the API until it answers. The kubeconfig is written before the
+# control plane binds its port, so checking once right after `k0s install` reads a
+# connection refusal on a healthy cluster.
+wait_api() {
+    local waited=0
+    while ((waited < K0S_API_WAIT)); do
+        if kube --request-timeout=5s cluster-info >/dev/null 2>&1; then
+            return 0
+        fi
+        sleep 1
+        waited=$((waited + 1))
+    done
+    echo "The k0s API did not answer within ${K0S_API_WAIT}s." >&2
+    echo "Inspect: sudo journalctl -u k0scontroller" >&2
+    return 1
 }
 
 wait_cluster_ready() {

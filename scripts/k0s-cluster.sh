@@ -220,6 +220,7 @@ cmd_up() {
     chmod 600 "$K0S_KUBECONFIG"
     echo "Kubeconfig: $K0S_KUBECONFIG"
 
+    wait_api
     kube cluster-info
     kube wait --for=condition=Ready nodes --all --timeout="$K0S_READY_WAIT"
     local taints

@@ -14,6 +14,8 @@ export K0S_INSTALLED_CONFIG="$scratch/etc/k0s/k0s.yaml"
 export K0S_DATA_DIR="$scratch/k0s-data"
 export K0S_IMAGE_ENGINE=podman
 export K0S_BOOTSTRAP_WAIT=0
+export K0S_API_WAIT=${K0S_API_WAIT:-5}
+export STUB_API_CALLS="$scratch/api_calls"
 export K0S_MIN_MEMORY_GB=0
 export K0S_MIN_DISK_GB=0
 export K0S_VERSION=v0.0.1-test
@@ -109,7 +111,15 @@ case "$*" in
         printf 'coredns-abc    1/1   Running   0   1m\n'
         printf 'kube-router-x  1/1   Running   0   1m\n'
         ;;
-    *'cluster-info'*) printf 'Kubernetes control plane is running at https://localhost:6443\n' ;;
+    *'cluster-info'*)
+        if [[ -n ${STUB_API_FAILS:-} && -n ${STUB_API_CALLS:-} ]]; then
+            n=$(cat "$STUB_API_CALLS" 2>/dev/null || echo 0)
+            n=$((n + 1))
+            printf '%s\n' "$n" >"$STUB_API_CALLS"
+            (( n <= STUB_API_FAILS )) && exit 1
+        fi
+        printf 'Kubernetes control plane is running at https://localhost:6443\n'
+        ;;
 esac
 exit 0
 SH
@@ -374,6 +384,28 @@ grep -Fq "sudo $K0S_BIN ctr images import" "$CALLS"
 grep -Fq "sudo $K0S_BIN stop" "$CALLS"
 grep -Fq "sudo $K0S_BIN reset" "$CALLS"
 test ! -e "$K0S_KUBECONFIG"
+cases=$((cases + 1))
+
+# 23. up survives a control plane that is not listening yet: the kubeconfig
+#     exists before the API binds, which used to fail the whole run.
+reset_state
+: >"$STUB_API_CALLS"
+bash "$repo/scripts/k0s-cluster.sh" install-tools >/dev/null
+STUB_API_FAILS=2 bash "$repo/scripts/k0s-cluster.sh" up >"$scratch/output" 2>&1
+grep -Fq 'k0s cluster is up' "$scratch/output"
+test "$(cat "$STUB_API_CALLS")" -ge 3
+cases=$((cases + 1))
+
+# 24. up fails with the journal hint when the API never answers.
+reset_state
+: >"$STUB_API_CALLS"
+bash "$repo/scripts/k0s-cluster.sh" install-tools >/dev/null
+STUB_API_FAILS=999 K0S_API_WAIT=1 bash "$repo/scripts/k0s-cluster.sh" up >"$scratch/output" 2>&1 && {
+    echo 'up must fail when the API never answers' >&2
+    exit 1
+}
+grep -Fq 'did not answer within' "$scratch/output"
+grep -Fq 'journalctl -u k0scontroller' "$scratch/output"
 cases=$((cases + 1))
 
 echo "$cases k0s cluster cases passed"
