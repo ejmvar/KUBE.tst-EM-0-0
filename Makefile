@@ -200,5 +200,32 @@ boot-test: # test the boot-recovery scripts without a cluster
 	mise run boot:test
 
 
+# ==============================
+# lab VM for the k0s track
+# ------------------------------
+vm-explanation: # explain the lab VM workflow
+	@bash scripts/vm-provision-explanation.sh
+vm-state: # report libvirt, the network, the disk, the VM, and its address
+	mise run vm:state
+vm-preflight: # check every prerequisite for the lab VM
+	mise run vm:preflight
+vm-user-data: # write the cloud-init file from an SSH public key
+	mise run vm:user-data
+vm-stage: # copy the cloud image into the libvirt pool and resize it
+	mise run vm:stage
+vm-create: # create the lab VM with virt-install --import
+	mise run vm:create
+vm-start: # start an existing VM that is shut off
+	mise run vm:start
+vm-autostart: # mark the VM to start when the host boots
+	mise run vm:autostart
+vm-ip: # print the guest IPv4 address
+	mise run vm:ip
+vm-destroy: # destroy the lab VM and remove its storage
+	mise run vm:destroy
+vm-test: # test the VM scripts without libvirt or a VM
+	mise run vm:test
+
+
 help: # show available development and kind commands
 	@grep -E '^[a-zA-Z0-9_-]+:.*#' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*# "}; {printf "%-24s %s\n", $$1, $$2}'

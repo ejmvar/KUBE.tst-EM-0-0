@@ -352,6 +352,50 @@ boot-autostart-run:
 boot-test:
     mise run boot:test
 
+# Explain the lab VM workflow.
+vm-explanation:
+    @bash scripts/vm-provision-explanation.sh
+
+# Report libvirt, the network, the disk, the VM, and its address.
+vm-state:
+    mise run vm:state
+
+# Check every prerequisite for the lab VM.
+vm-preflight:
+    mise run vm:preflight
+
+# Write the cloud-init file from an SSH public key.
+vm-user-data:
+    mise run vm:user-data
+
+# Copy the cloud image into the libvirt pool and resize it.
+vm-stage:
+    mise run vm:stage
+
+# Create the lab VM with virt-install --import.
+vm-create:
+    mise run vm:create
+
+# Start an existing VM that is shut off.
+vm-start:
+    mise run vm:start
+
+# Mark the VM to start when the host boots.
+vm-autostart:
+    mise run vm:autostart
+
+# Print the guest IPv4 address.
+vm-ip:
+    mise run vm:ip
+
+# Destroy the lab VM and remove its storage.
+vm-destroy:
+    mise run vm:destroy
+
+# Test the VM scripts without libvirt or a VM.
+vm-test:
+    mise run vm:test
+
 # Read the cluster state over ssh, read-only.
 k0s-status-remote:
     VM_HOST=${VM_HOST:?set VM_HOST, see make vm-ip} mise run k0s:status:remote
