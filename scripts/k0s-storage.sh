@@ -187,14 +187,28 @@ nfs_server_state() {
 
 nfs_provisioner_state() {
     local phase
-    phase=$(kube -n "$NFS_NAMESPACE" get pods -l app=nfs-subdir-external-provisioner \
+    phase=$(kube -n "$NFS_NAMESPACE" get pods -l app=nfs-client-provisioner \
         -o jsonpath='{.items[0].status.phase}' 2>/dev/null || true)
     printf '%s\n' "${phase:-absent}"
+}
+
+nfs_mount_helper() {
+    if command -v mount.nfs >/dev/null 2>&1; then
+        command -v mount.nfs
+        return 0
+    fi
+    if [[ -x /sbin/mount.nfs ]]; then
+        echo /sbin/mount.nfs
+        return 0
+    fi
+    return 1
 }
 
 cmd_install_nfs() {
     local tmp
     command -v curl >/dev/null 2>&1 || fail "curl is required to fetch the pinned manifests"
+    nfs_mount_helper >/dev/null ||
+        fail "this node has no NFS mount helper; install it first: sudo apt-get install -y nfs-common"
     tmp=$(mktemp -d)
     trap 'rm -rf -- "$tmp"' RETURN
 
@@ -207,20 +221,28 @@ cmd_install_nfs() {
     fetch_pinned class.yaml "$NFS_DEPLOY_BASE/class.yaml" "$NFS_CLASS_SHA256" "$tmp/class.yaml" ||
         { fail "refusing to apply the provisioner without a verified class.yaml"; return 1; }
 
-    # The upstream files ship with namespace: default and placeholder server and
-    # path values, so the substitutions are asserted instead of assumed.
+    # Only the namespace is edited in the files. The NFS server and the path are set
+    # on the Deployment afterwards with `kubectl set env`: the upstream placeholders
+    # are a sample IP and path, so a textual substitution silently keeps a wrong
+    # value and the mount then fails against an address that does not exist.
     sed -i "s|namespace: default|namespace: $NFS_NAMESPACE|" "$tmp/rbac.yaml" "$tmp/deployment.yaml"
-    sed -i "s|value: <YOUR_NFS_SERVER_IP>|value: $NFS_SERVER|" "$tmp/deployment.yaml"
-    sed -i "s|value: <YOUR_NFS_PATH>|value: $NFS_PATH|" "$tmp/deployment.yaml"
-    if grep -q 'namespace: default' "$tmp/rbac.yaml" "$tmp/deployment.yaml" ||
-        grep -q '<YOUR_NFS_' "$tmp/deployment.yaml"; then
-        fail "the pinned manifests changed shape; the substitution did not apply"
-        return 1
-    fi
 
     kube apply -f "$tmp/rbac.yaml"
     kube apply -f "$tmp/deployment.yaml"
     kube apply -f "$tmp/class.yaml"
+    kube -n "$NFS_NAMESPACE" set env deployment/nfs-client-provisioner \
+        "NFS_SERVER=$NFS_SERVER" "NFS_PATH=$NFS_PATH" >/dev/null
+
+    local applied_server applied_path
+    applied_server=$(kube -n "$NFS_NAMESPACE" get deployment nfs-client-provisioner \
+        -o jsonpath='{.spec.template.spec.containers[0].env[?(@.name=="NFS_SERVER")].value}' 2>/dev/null || true)
+    applied_path=$(kube -n "$NFS_NAMESPACE" get deployment nfs-client-provisioner \
+        -o jsonpath='{.spec.template.spec.containers[0].env[?(@.name=="NFS_PATH")].value}' 2>/dev/null || true)
+    if [[ $applied_server != "$NFS_SERVER" || $applied_path != "$NFS_PATH" ]]; then
+        fail "the provisioner points at ${applied_server:-nothing}:${applied_path:-nothing} instead of $NFS_SERVER:$NFS_PATH"
+        return 1
+    fi
+    echo "Provisioner points at $NFS_SERVER:$NFS_PATH"
     kube patch storageclass "$NFS_CLASS" --type merge \
         -p '{"metadata":{"annotations":{"storageclass.kubernetes.io/is-default-class":"true"}}}' >/dev/null
     # Only one class can be the default.

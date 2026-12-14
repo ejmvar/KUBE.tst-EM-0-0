@@ -20,7 +20,10 @@ case "$args" in
     *'get storageclass'*) printf 'NAME          PROVISIONER\nlocal-path    rancher.io/local-path\n' ;;
     *'get pods'*'local-path-provisioner'*) printf '%s' "${STUB_PROVISIONER:-Running}" ;;
     *'get pods'*'app=nfs-server'*) printf '%s' "${STUB_NFS_SERVER:-Running}" ;;
-    *'get pods'*'nfs-subdir-external-provisioner'*) printf '%s' "${STUB_NFS_PROVISIONER:-Running}" ;;
+    *'set env deployment/nfs-client-provisioner'*) exit 0 ;;
+    *'get deployment nfs-client-provisioner'*'NFS_SERVER'*) printf 'nfs-server.nfs-storage.svc.cluster.local' ;;
+    *'get deployment nfs-client-provisioner'*'NFS_PATH'*) printf '/exports' ;;
+    *'get pods'*'nfs-client-provisioner'*) printf '%s' "${STUB_NFS_PROVISIONER:-Running}" ;;
     *'get pvc '*jsonpath=*) printf '%s' "${STUB_PVC:-Bound}" ;;
     *'cluster-info'*) printf 'Kubernetes control plane is running\n' ;;
     *'exec deployment/joke-app'*)
@@ -56,6 +59,7 @@ case "$url" in
 esac
 exit 0
 STUB
+printf '#!/usr/bin/env bash\nexit 0\n' >"$scratch/bin/mount.nfs"
 chmod +x "$scratch/bin/"*
 
 export K0S_ENVIRONMENTS='dev'
@@ -250,6 +254,19 @@ grep -Fq 'nfs-server.yaml' "$CALLS"
 grep -Fq 'is-default-class' "$CALLS"
 grep -Fq "NFS server and provisioner are Running" "$scratch/out"
 grep -Fq 'Marked managed-nfs-storage as the default storage class' "$scratch/out"
+grep -Fq 'Provisioner points at nfs-server.nfs-storage.svc.cluster.local:/exports' "$scratch/out"
+grep -Fq 'set env deployment/nfs-client-provisioner' "$CALLS"
+cases=$((cases + 1))
+
+# 14b. install-nfs refuses on a node without the NFS mount helper. The stub helper
+# lives in $scratch/bin, so a PATH without it models the missing package honestly.
+reset
+if PATH=/usr/bin:/bin bash "$repo/scripts/k0s-storage.sh" install-nfs >"$scratch/out" 2>&1; then
+    echo 'install-nfs must refuse without mount.nfs' >&2
+    exit 1
+fi
+grep -Fq 'no NFS mount helper' "$scratch/out"
+grep -Fq 'apt-get install -y nfs-common' "$scratch/out"
 cases=$((cases + 1))
 
 # 15. install-nfs fails when the stack never reaches Running.
