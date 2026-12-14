@@ -21,8 +21,9 @@ case "$args" in
     *'get pods'*'local-path-provisioner'*) printf '%s' "${STUB_PROVISIONER:-Running}" ;;
     *'get pods'*'app=nfs-server'*) printf '%s' "${STUB_NFS_SERVER:-Running}" ;;
     *'set env deployment/nfs-client-provisioner'*) exit 0 ;;
-    *'get deployment nfs-client-provisioner'*'NFS_SERVER'*) printf 'nfs-server.nfs-storage.svc.cluster.local' ;;
-    *'get deployment nfs-client-provisioner'*'NFS_PATH'*) printf '/exports' ;;
+    *'get service nfs-server'*) printf '10.101.176.79' ;;
+    *'get deployment nfs-client-provisioner'*'NFS_SERVER'*) printf '10.101.176.79' ;;
+    *'get deployment nfs-client-provisioner'*'NFS_PATH'*) printf '/' ;;
     *'get pods'*'nfs-client-provisioner'*) printf '%s' "${STUB_NFS_PROVISIONER:-Running}" ;;
     *'get pvc '*jsonpath=*) printf '%s' "${STUB_PVC:-Bound}" ;;
     *'cluster-info'*) printf 'Kubernetes control plane is running\n' ;;
@@ -254,7 +255,7 @@ grep -Fq 'nfs-server.yaml' "$CALLS"
 grep -Fq 'is-default-class' "$CALLS"
 grep -Fq "NFS server and provisioner are Running" "$scratch/out"
 grep -Fq 'Marked managed-nfs-storage as the default storage class' "$scratch/out"
-grep -Fq 'Provisioner points at nfs-server.nfs-storage.svc.cluster.local:/exports' "$scratch/out"
+grep -Fq 'Provisioner points at 10.101.176.79:/' "$scratch/out"
 grep -Fq 'set env deployment/nfs-client-provisioner' "$CALLS"
 cases=$((cases + 1))
 

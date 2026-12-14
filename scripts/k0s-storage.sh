@@ -38,8 +38,14 @@ STORAGE_WAIT=${STORAGE_WAIT:-120}
 # ReadWriteMany path: an in-cluster NFS server plus the sig-storage provisioner,
 # pinned by version and by SHA256 per file, the same rule as the k0s binary.
 NFS_NAMESPACE=${NFS_NAMESPACE:-nfs-storage}
-NFS_PATH=${NFS_PATH:-/exports}
-NFS_SERVER=${NFS_SERVER:-nfs-server.$NFS_NAMESPACE.svc.cluster.local}
+# The export is served with fsid=0, so /exports is the NFSv4 pseudo-root and clients
+# must mount `:/`. Mounting `:/exports` answers "No such file or directory".
+NFS_PATH=${NFS_PATH:-/}
+# Empty by default: the address is the Service ClusterIP, read after the server is
+# applied. A name such as nfs-server.$NFS_NAMESPACE.svc.cluster.local does not work,
+# because kubelet resolves the mount target on the node, which is outside the cluster
+# DNS. Set this only to override the address deliberately.
+NFS_SERVER=${NFS_SERVER:-}
 NFS_PROVISIONER_VERSION=${NFS_PROVISIONER_VERSION:-v4.0.2}
 NFS_DEPLOY_BASE=${NFS_DEPLOY_BASE:-https://raw.githubusercontent.com/kubernetes-sigs/nfs-subdir-external-provisioner/$NFS_PROVISIONER_VERSION/deploy}
 NFS_RBAC_SHA256=${NFS_RBAC_SHA256:-2dede3c323ce3697584de3db72c10fb2dc120e93a7c509df762a20b068f861d8}
@@ -230,6 +236,15 @@ cmd_install_nfs() {
     kube apply -f "$tmp/rbac.yaml"
     kube apply -f "$tmp/deployment.yaml"
     kube apply -f "$tmp/class.yaml"
+
+    # The Service address, not its DNS name: see the NFS_SERVER note at the top.
+    if [[ -z $NFS_SERVER ]]; then
+        NFS_SERVER=$(kube -n "$NFS_NAMESPACE" get service nfs-server \
+            -o jsonpath='{.spec.clusterIP}' 2>/dev/null || true)
+        [[ -n $NFS_SERVER ]] ||
+            { fail "could not read the nfs-server ClusterIP; is the Service applied?"; return 1; }
+    fi
+
     kube -n "$NFS_NAMESPACE" set env deployment/nfs-client-provisioner \
         "NFS_SERVER=$NFS_SERVER" "NFS_PATH=$NFS_PATH" >/dev/null
 
