@@ -174,6 +174,12 @@ k0s-envs-teardown: # delete only the managed environment namespaces
 	mise run k0s:envs:teardown
 k0s-test: # test the k0s scripts and manifests without a cluster
 	mise run k0s:test
+k0s-status-remote: # read the cluster state over ssh, read-only
+	VM_HOST=$${VM_HOST:?set VM_HOST, see make vm-ip} mise run k0s:status:remote
+k0s-status-remote-explanation: # explain the remote status workflow
+	@bash scripts/k0s-status-remote-explanation.sh
+k0s-status-remote-test: # test the remote status script with a stubbed ssh
+	mise run k0s:status:remote:test
 
 # ==============================
 # boot recovery after a host reboot
