@@ -19,6 +19,8 @@ case "$args" in
     *'get storageclass'*'jsonpath='*'is-default-class'*) printf '%s' "${STUB_CLASS_DEFAULT-true}" ;;
     *'get storageclass'*) printf 'NAME          PROVISIONER\nlocal-path    rancher.io/local-path\n' ;;
     *'get pods'*'local-path-provisioner'*) printf '%s' "${STUB_PROVISIONER:-Running}" ;;
+    *'get pods'*'app=nfs-server'*) printf '%s' "${STUB_NFS_SERVER:-Running}" ;;
+    *'get pods'*'nfs-subdir-external-provisioner'*) printf '%s' "${STUB_NFS_PROVISIONER:-Running}" ;;
     *'get pvc '*jsonpath=*) printf '%s' "${STUB_PVC:-Bound}" ;;
     *'cluster-info'*) printf 'Kubernetes control plane is running\n' ;;
     *'exec deployment/joke-app'*)
@@ -39,13 +41,19 @@ STUB
 cat >"$scratch/bin/curl" <<'STUB'
 #!/usr/bin/env bash
 printf 'curl %s\n' "$*" >>"$CALLS"
+url="$*"
 while (($#)); do
     case "$1" in
         -o) shift; target=$1 ;;
     esac
     shift
 done
-printf '%s\n' "${STUB_MANIFEST}" >"${target:?}"
+case "$url" in
+    *rbac.yaml*) printf '%s\n' "$STUB_NFS_RBAC" >"${target:?}" ;;
+    *deployment.yaml*) printf '%s\n' "$STUB_NFS_DEPLOY" >"${target:?}" ;;
+    *class.yaml*) printf '%s\n' "$STUB_NFS_CLASS" >"${target:?}" ;;
+    *) printf '%s\n' "$STUB_MANIFEST" >"${target:?}" ;;
+esac
 exit 0
 STUB
 chmod +x "$scratch/bin/"*
@@ -63,10 +71,43 @@ items: []
 export PROVISIONER_SHA256
 PROVISIONER_SHA256=$(printf '%s\n' "$STUB_MANIFEST" | sha256sum | awk '{print $1}')
 
+
+# NFS fixtures: the deployment keeps the upstream placeholders and namespace so the
+# substitution path is exercised, not bypassed.
+export STUB_NFS_RBAC='kind: ClusterRole
+metadata:
+  namespace: default
+'
+export STUB_NFS_DEPLOY='kind: Deployment
+metadata:
+  namespace: default
+spec:
+  template:
+    spec:
+      containers:
+        - env:
+            - name: NFS_SERVER
+              value: <YOUR_NFS_SERVER_IP>
+            - name: NFS_PATH
+              value: <YOUR_NFS_PATH>
+'
+export STUB_NFS_CLASS='kind: StorageClass
+metadata:
+  name: managed-nfs-storage
+'
+export NFS_RBAC_SHA256 NFS_DEPLOY_SHA256 NFS_CLASS_SHA256
+NFS_RBAC_SHA256=$(printf '%s\n' "$STUB_NFS_RBAC" | sha256sum | awk '{print $1}')
+NFS_DEPLOY_SHA256=$(printf '%s\n' "$STUB_NFS_DEPLOY" | sha256sum | awk '{print $1}')
+NFS_CLASS_SHA256=$(printf '%s\n' "$STUB_NFS_CLASS" | sha256sum | awk '{print $1}')
+export NFS_NAMESPACE=nfs-storage
+export NFS_CLASS=managed-nfs-storage
+
 run() { bash "$repo/scripts/k0s-storage.sh" "$@"; }
 reset() {
     : >"$CALLS"
     export STUB_CLASS_DEFAULT=true STUB_PROVISIONER=Running STUB_PVC=Bound
+    # Exported once so a later `STUB_X=value run ...` prefix reaches the stubs.
+    export STUB_NFS_SERVER=Running STUB_NFS_PROVISIONER=Running
 }
 
 # 1. state is read-only: no apply, patch, or delete leaves it.
@@ -183,6 +224,58 @@ if run nonsense >"$scratch/out" 2>&1; then
 fi
 grep -Fq 'Usage: bash scripts/k0s-storage.sh' "$scratch/out"
 test ! -s "$CALLS"
+cases=$((cases + 1))
+
+# 13. install-nfs refuses when a pinned file does not match its checksum.
+reset
+if NFS_RBAC_SHA256=0000000000000000000000000000000000000000000000000000000000000000 \
+    run install-nfs >"$scratch/out" 2>&1; then
+    echo 'install-nfs must refuse a checksum mismatch' >&2
+    exit 1
+fi
+grep -Fq 'checksum mismatch for rbac.yaml' "$scratch/out"
+if grep -Eq 'kubectl .*apply -f .*deployment' "$CALLS"; then
+    echo 'install-nfs must not apply the provisioner after a failed check' >&2
+    exit 1
+fi
+cases=$((cases + 1))
+
+# 14. install-nfs applies the NFS server, substitutes the placeholders, marks the
+#     class default, and waits for both pods.
+reset
+run install-nfs >"$scratch/out"
+grep -Fq 'verified rbac.yaml' "$scratch/out"
+grep -Fq 'apply -f ' "$CALLS"
+grep -Fq 'nfs-server.yaml' "$CALLS"
+grep -Fq 'is-default-class' "$CALLS"
+grep -Fq "NFS server and provisioner are Running" "$scratch/out"
+grep -Fq 'Marked managed-nfs-storage as the default storage class' "$scratch/out"
+cases=$((cases + 1))
+
+# 15. install-nfs fails when the stack never reaches Running.
+reset
+if STUB_NFS_PROVISIONER=Pending run install-nfs >"$scratch/out" 2>&1; then
+    echo 'install-nfs must fail when the provisioner stays Pending' >&2
+    exit 1
+fi
+grep -Fq 'the NFS stack did not reach Running within' "$scratch/out"
+cases=$((cases + 1))
+
+# 16. check-nfs passes when the server, the provisioner and the default all hold.
+reset
+run check-nfs >"$scratch/out"
+grep -Fq 'nfs server: Running' "$scratch/out"
+grep -Fq 'nfs provisioner: Running' "$scratch/out"
+grep -Fq 'NFS check passed' "$scratch/out"
+cases=$((cases + 1))
+
+# 17. check-nfs fails when the NFS server is absent.
+reset
+if STUB_NFS_SERVER=absent run check-nfs >"$scratch/out" 2>&1; then
+    echo 'check-nfs must fail without an NFS server' >&2
+    exit 1
+fi
+grep -Fq 'nfs server: absent' "$scratch/out"
 cases=$((cases + 1))
 
 echo "$cases k0s storage cases passed"

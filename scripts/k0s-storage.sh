@@ -9,7 +9,7 @@ cd "$repo"
 
 usage() {
     cat >&2 <<'TEXT'
-Usage: bash scripts/k0s-storage.sh {state|install|check|teardown}
+Usage: bash scripts/k0s-storage.sh {state|install|check|install-nfs|check-nfs|teardown}
 
   state     Report the StorageClass, the provisioner pod, and the PVC of each
             environment, read-only.
@@ -17,6 +17,10 @@ Usage: bash scripts/k0s-storage.sh {state|install|check|teardown}
             mark the class default, and wait for the provisioner to be Ready.
   check     Verify the class is default, the provisioner runs, every environment
             PVC is Bound, and the app reads and writes /global-data.
+  install-nfs  Start an in-cluster NFS server and the NFS provisioner, then mark
+               the NFS class default. This is the ReadWriteMany path.
+  check-nfs    Verify the NFS server, the provisioner, and that the class is
+               default. Read-only.
   teardown  Remove the provisioner and the StorageClass. Claims and data stay.
 
 The manifest is pinned by version and by SHA256, the same way the k0s binary is.
@@ -30,6 +34,18 @@ PROVISIONER_NAMESPACE=${PROVISIONER_NAMESPACE:-local-path-storage}
 STORAGE_CLASS=${STORAGE_CLASS:-local-path}
 PVC_NAME=${PVC_NAME:-global-data}
 STORAGE_WAIT=${STORAGE_WAIT:-120}
+
+# ReadWriteMany path: an in-cluster NFS server plus the sig-storage provisioner,
+# pinned by version and by SHA256 per file, the same rule as the k0s binary.
+NFS_NAMESPACE=${NFS_NAMESPACE:-nfs-storage}
+NFS_PATH=${NFS_PATH:-/exports}
+NFS_SERVER=${NFS_SERVER:-nfs-server.$NFS_NAMESPACE.svc.cluster.local}
+NFS_PROVISIONER_VERSION=${NFS_PROVISIONER_VERSION:-v4.0.2}
+NFS_DEPLOY_BASE=${NFS_DEPLOY_BASE:-https://raw.githubusercontent.com/kubernetes-sigs/nfs-subdir-external-provisioner/$NFS_PROVISIONER_VERSION/deploy}
+NFS_RBAC_SHA256=${NFS_RBAC_SHA256:-2dede3c323ce3697584de3db72c10fb2dc120e93a7c509df762a20b068f861d8}
+NFS_DEPLOY_SHA256=${NFS_DEPLOY_SHA256:-feeaf2044610623e83dd1f30875602bbd8631384c42416c5fec2d03293f4209d}
+NFS_CLASS_SHA256=${NFS_CLASS_SHA256:-0f81c8ae36dacd87eb124c9aa5d4e9974fa82ed4a8f98927e6f81c4a4d71442c}
+NFS_CLASS=${NFS_CLASS:-managed-nfs-storage}
 
 fail() { echo "$*" >&2; return 1; }
 
@@ -149,10 +165,109 @@ cmd_teardown() {
     echo "Claims and their data stay; delete the namespaces to remove them."
 }
 
+# fetch_pinned downloads one file and refuses to continue unless its SHA256 matches.
+fetch_pinned() {
+    local name=$1 url=$2 expected=$3 dest=$4 actual
+    curl -fsSL --retry 3 --connect-timeout 15 -o "$dest" "$url" ||
+        { echo "could not fetch $name from $url" >&2; return 1; }
+    actual=$(sha256sum "$dest" | awk '{print $1}')
+    if [[ $actual != "$expected" ]]; then
+        echo "checksum mismatch for $name: expected $expected, got $actual" >&2
+        return 1
+    fi
+    echo "verified $name ($expected)"
+}
+
+nfs_server_state() {
+    local phase
+    phase=$(kube -n "$NFS_NAMESPACE" get pods -l app=nfs-server \
+        -o jsonpath='{.items[0].status.phase}' 2>/dev/null || true)
+    printf '%s\n' "${phase:-absent}"
+}
+
+nfs_provisioner_state() {
+    local phase
+    phase=$(kube -n "$NFS_NAMESPACE" get pods -l app=nfs-subdir-external-provisioner \
+        -o jsonpath='{.items[0].status.phase}' 2>/dev/null || true)
+    printf '%s\n' "${phase:-absent}"
+}
+
+cmd_install_nfs() {
+    local tmp
+    command -v curl >/dev/null 2>&1 || fail "curl is required to fetch the pinned manifests"
+    tmp=$(mktemp -d)
+    trap 'rm -rf -- "$tmp"' RETURN
+
+    kube apply -f "$repo/k0s/storage/nfs-server.yaml"
+
+    fetch_pinned rbac.yaml "$NFS_DEPLOY_BASE/rbac.yaml" "$NFS_RBAC_SHA256" "$tmp/rbac.yaml" ||
+        { fail "refusing to apply the provisioner without a verified rbac.yaml"; return 1; }
+    fetch_pinned deployment.yaml "$NFS_DEPLOY_BASE/deployment.yaml" "$NFS_DEPLOY_SHA256" "$tmp/deployment.yaml" ||
+        { fail "refusing to apply the provisioner without a verified deployment.yaml"; return 1; }
+    fetch_pinned class.yaml "$NFS_DEPLOY_BASE/class.yaml" "$NFS_CLASS_SHA256" "$tmp/class.yaml" ||
+        { fail "refusing to apply the provisioner without a verified class.yaml"; return 1; }
+
+    # The upstream files ship with namespace: default and placeholder server and
+    # path values, so the substitutions are asserted instead of assumed.
+    sed -i "s|namespace: default|namespace: $NFS_NAMESPACE|" "$tmp/rbac.yaml" "$tmp/deployment.yaml"
+    sed -i "s|value: <YOUR_NFS_SERVER_IP>|value: $NFS_SERVER|" "$tmp/deployment.yaml"
+    sed -i "s|value: <YOUR_NFS_PATH>|value: $NFS_PATH|" "$tmp/deployment.yaml"
+    if grep -q 'namespace: default' "$tmp/rbac.yaml" "$tmp/deployment.yaml" ||
+        grep -q '<YOUR_NFS_' "$tmp/deployment.yaml"; then
+        fail "the pinned manifests changed shape; the substitution did not apply"
+        return 1
+    fi
+
+    kube apply -f "$tmp/rbac.yaml"
+    kube apply -f "$tmp/deployment.yaml"
+    kube apply -f "$tmp/class.yaml"
+    kube patch storageclass "$NFS_CLASS" --type merge \
+        -p '{"metadata":{"annotations":{"storageclass.kubernetes.io/is-default-class":"true"}}}' >/dev/null
+    # Only one class can be the default.
+    kube patch storageclass "$STORAGE_CLASS" --type merge \
+        -p '{"metadata":{"annotations":{"storageclass.kubernetes.io/is-default-class":"false"}}}' >/dev/null 2>&1 || true
+    echo "Marked $NFS_CLASS as the default storage class"
+
+    local waited=0
+    while ((waited < STORAGE_WAIT)); do
+        if [[ $(nfs_server_state) == Running && $(nfs_provisioner_state) == Running ]]; then
+            echo "NFS server and provisioner are Running"
+            return 0
+        fi
+        sleep 2
+        waited=$((waited + 2))
+    done
+    kube -n "$NFS_NAMESPACE" get pods 2>/dev/null || true
+    fail "the NFS stack did not reach Running within ${STORAGE_WAIT}s"
+}
+
+cmd_check_nfs() {
+    local rc=0 server provisioner is_default
+    server=$(nfs_server_state)
+    provisioner=$(nfs_provisioner_state)
+    is_default=$(kube get storageclass "$NFS_CLASS" \
+        -o jsonpath='{.metadata.annotations.storageclass\.kubernetes\.io/is-default-class}' 2>/dev/null || true)
+
+    [[ $server == Running ]] && echo "nfs server: Running" ||
+        { echo "nfs server: $server" >&2; rc=1; }
+    [[ $provisioner == Running ]] && echo "nfs provisioner: Running" ||
+        { echo "nfs provisioner: $provisioner" >&2; rc=1; }
+    [[ $is_default == true ]] && echo "storage class $NFS_CLASS: default" ||
+        { echo "storage class $NFS_CLASS: default=${is_default:-no}" >&2; rc=1; }
+
+    if ((rc == 0)); then
+        echo "NFS check passed: the ReadWriteMany path is ready."
+        return 0
+    fi
+    fail "NFS check failed; run the install-nfs action."
+}
+
 case "${1:-}" in
     state) cmd_state ;;
     install) cmd_install ;;
     check) cmd_check ;;
+    install-nfs) cmd_install_nfs ;;
+    check-nfs) cmd_check_nfs ;;
     teardown) cmd_teardown ;;
     *) usage; exit 2 ;;
 esac

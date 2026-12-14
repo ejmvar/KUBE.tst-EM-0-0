@@ -96,3 +96,11 @@ run = "bash scripts/k0s-kubeconfig.sh"
 ["k0s:kubeconfig:test"]
 description = "Test the kubeconfig helper with a stubbed ssh"
 run = "bash scripts/test-k0s-kubeconfig.sh"
+
+["k0s:storage:install-nfs"]
+description = "Start the in-cluster NFS server and provisioner for ReadWriteMany"
+run = "bash scripts/k0s-storage.sh install-nfs"
+
+["k0s:storage:check-nfs"]
+description = "Verify the NFS server, provisioner and default class read-only"
+run = "bash scripts/k0s-storage.sh check-nfs"

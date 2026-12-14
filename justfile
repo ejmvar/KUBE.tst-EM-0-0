@@ -434,3 +434,11 @@ k0s-kubeconfig:
 # Test the kubeconfig helper with a stubbed ssh.
 k0s-kubeconfig-test:
     mise run k0s:kubeconfig:test
+
+# Start the NFS stack for ReadWriteMany.
+k0s-storage-install-nfs:
+    mise run k0s:storage:install-nfs
+
+# Verify the NFS stack read-only.
+k0s-storage-check-nfs:
+    mise run k0s:storage:check-nfs
