@@ -16,9 +16,14 @@ spec:
     spec:
       automountServiceAccountToken: false
       volumes:
-        - name: global-data
+        # Durable, shared by every pod of this environment.
+        - name: env-data
           persistentVolumeClaim:
-            claimName: global-data
+            claimName: env-data
+        # Ephemeral scratch space. It dies with the pod and is never shared, which is
+        # what makes it safe for lock files, caches and pid files.
+        - name: local-data
+          emptyDir: {}
       containers:
         - name: joke-app
           image: localhost/joke-app:0.1.2
@@ -26,9 +31,14 @@ spec:
           ports:
             - name: http
               containerPort: 8080
+          env:
+            - name: GLOBAL_DATA_DIR
+              value: /env-data
           volumeMounts:
-            - name: global-data
-              mountPath: /global-data
+            - name: env-data
+              mountPath: /env-data
+            - name: local-data
+              mountPath: /local-data
           readinessProbe:
             httpGet:
               path: /health

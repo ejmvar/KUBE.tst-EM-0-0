@@ -1,16 +1,20 @@
-# One claim per environment namespace, mounted at /global-data by the app.
+# One durable claim per environment namespace, mounted at /env-data by the app.
 # The overlay's namespace makes each environment get its own volume, so the four
 # environments stay isolated while sharing the same StorageClass.
+#
+# ReadWriteMany over NFS because every instance of an environment must see the same
+# bytes, whichever node it lands on. local-path cannot do that: it is node-local
+# ReadWriteOnce, so a second pod on another node gets a different directory.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: global-data
+  name: env-data
   labels:
     app: joke-app
 spec:
-  storageClassName: local-path
+  storageClassName: managed-nfs-storage
   accessModes:
-    - ReadWriteOnce
+    - ReadWriteMany
   resources:
     requests:
       storage: 1Gi

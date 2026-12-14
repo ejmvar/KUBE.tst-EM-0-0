@@ -3,11 +3,12 @@
 **Audience:** whoever operates the lab cluster. Every step says where to run it and
 what a correct result looks like. Nothing here changes the cluster.
 
-Current state: `local-path` is the default StorageClass and each environment has a
-claim named `global-data` at 1Gi, `ReadWriteOnce`. The target layout in
+Current state: `managed-nfs-storage` is the default StorageClass, so `/env-data` is
+`ReadWriteMany` over NFS; each environment has a claim named `env-data` at 1Gi and a
+pod-local `emptyDir` at `/local-data`. `/world-data` in
 [the last section](#target-layout-local-data-env-data-world-data) is **not
-implemented yet**; this page marks it explicitly so nobody greps for a directory
-that does not exist.
+implemented yet**, and this page marks it explicitly so nobody greps for a
+directory that does not exist.
 
 ## Step 0: know which machine you are on
 
@@ -72,8 +73,8 @@ still loopback, because that file would silently point at the wrong machine.
 **Expected result:** four lines, one per environment, each `Bound`:
 
 ```
-NAMESPACE   NAME          STATUS   VOLUME   CAPACITY   ACCESS MODES   STORAGECLASS
-em-dev      global-data   Bound    pvc-...  1Gi        RWO            local-path
+NAMESPACE   NAME       STATUS   VOLUME   CAPACITY   ACCESS MODES   STORAGECLASS
+em-dev      env-data   Bound    pvc-...  1Gi        RWX            managed-nfs-storage
 ```
 
 ## Step 2: verify activation
@@ -96,17 +97,16 @@ Expected:
 
 ```
 provisioner: v0.0.30 (local-path-storage)
-storage class: local-path, default=true
+storage class: managed-nfs-storage, default=true
 provisioner pod: Running
-  em-dev/global-data: Bound
-  em-test/global-data: Bound
-  em-qa/global-data: Bound
-  em-prod/global-data: Bound
+  em-dev/env-data: Bound
+  em-test/env-data: Bound
+  em-qa/env-data: Bound
+  em-prod/env-data: Bound
 ```
 
-A claim stuck in `Pending` is not a failure by itself: `local-path` uses
-`WaitForFirstConsumer`, so it binds when a pod uses it. Redeploy first
-(`make k0s-envs-deploy`) before investigating.
+A claim stuck in `Pending` under `managed-nfs-storage` is a real failure: the NFS
+provisioner binds immediately. Only `local-path` waits for a consumer.
 
 ## Step 3: verify the pods actually access it
 
@@ -121,7 +121,7 @@ bash scripts/k0s-envs.sh request dev /storage
 Expected, and every line matters:
 
 ```
-data dir: /global-data
+data dir: /env-data
 (Served by: joke-app-xxxxxxxxx-xxxxx)
 Filesystem      Size  Used Avail Use% Mounted on
 /dev/vda1        39G  ...
@@ -181,8 +181,9 @@ loop.
 
 ## Target layout: /local-data, /env-data, /world-data
 
-This is the agreed design. It is **not implemented**; the table says what each path
-means so the code and the docs cannot drift.
+This is the agreed design. `/local-data` and `/env-data` are **implemented**;
+`/world-data` is **not**, and the table says what each path means so the code and
+the docs cannot drift.
 
 | Path | Lifetime | Sharing | Access policy |
 |---|---|---|---|
@@ -219,5 +220,6 @@ style scratch and for node-local caches where locality is the point.
 ## Not proven yet
 
 - `RWX` across two nodes: the lab has one node, so cross-node sharing cannot be
-  tested here until a second node exists.
-- `/local-data`, `/env-data`, `/world-data`: design agreed, code pending.
+  tested here until a second node exists. What is proven is that both replicas of an
+  environment mount the same NFS-backed claim.
+- `/world-data`: design agreed, code pending.

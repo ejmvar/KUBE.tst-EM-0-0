@@ -1,7 +1,8 @@
-# Phase 7: persistent storage at /global-data
+# Phase 7: persistent storage at /env-data and /local-data
 
-**Goal:** give every environment namespace real storage, mounted at
-`/global-data` in the `joke-app` pods, and prove the app reads and writes it.
+**Goal:** give every environment namespace durable shared storage at `/env-data`
+and ephemeral scratch space at `/local-data`, and prove the app reads and writes
+the durable one.
 
 Prerequisite: a running [Phase 4 k0s cluster](phase-4-k0s-cluster-environments.md)
 with the four environments deployed.
@@ -21,14 +22,60 @@ applied.
 
 ## Isolation choice
 
-`k0s/base/storage.yaml` declares one claim named `global-data`, and the overlays
+`k0s/base/storage.yaml` declares one claim named `env-data`, and the overlays
 place it in each environment namespace, so **each environment gets its own
 volume**. That keeps the isolation the constitution asks for instead of sharing
 one directory across `dev`, `test`, `qa`, and `prod`.
 
-If you want one volume shared by all four, that is a different design: it needs a
-`ReadWriteMany` capable provisioner (NFS, CephFS) because `local-path` is
-`ReadWriteOnce`.
+`k0s/base/backend.yaml` mounts two volumes, and the difference between them is
+the point:
+
+| Path | Volume | Lifetime | Shared |
+| --- | --- | --- | --- |
+| `/env-data` | `PersistentVolumeClaim env-data` | survives pod deletion | yes, every pod of that environment |
+| `/local-data` | `emptyDir` | dies with the pod | no, one directory per pod |
+
+Scratch data belongs in `/local-data` because an `emptyDir` cannot be corrupted
+by a second replica; anything another replica must read belongs in `/env-data`.
+
+## Why ReadWriteMany, and why not local-path
+
+`local-path` is node-local and `ReadWriteOnce`. Two replicas on different nodes
+therefore get **different directories**, and the second claim stays `Pending` or
+binds to a second volume. The requirement is the opposite: every instance of an
+environment must see the same bytes whichever node it lands on.
+
+That needs a `ReadWriteMany` provisioner. This lab runs one in the cluster: an NFS
+server (`itsthenetwork/nfs-server-alpine:12`, hostPath `/srv/nfs`) plus
+[nfs-subdir-external-provisioner](https://github.com/kubernetes-sigs/nfs-subdir-external-provisioner)
+v4.0.2, with the class `managed-nfs-storage`.
+
+| Action | mise | Make | Just |
+| --- | --- | --- | --- |
+| Start the NFS stack | `mise run k0s:storage:install-nfs` | `make k0s-storage-install-nfs` | `just k0s-storage-install-nfs` |
+| Verify it | `mise run k0s:storage:check-nfs` | `make k0s-storage-check-nfs` | `just k0s-storage-check-nfs` |
+
+Three details are not guessable from the upstream manifests, and each one cost a
+failed live run:
+
+- **The address must be the Service ClusterIP.** `kubelet` mounts the volume on
+the node, and the node is outside cluster DNS, so
+`nfs-server.nfs-storage.svc.cluster.local` never resolves. The pod sits in
+`ContainerCreating` with no events, because the mount is retrying rather than
+failing. `install-nfs` reads the ClusterIP after applying the Service.
+- **The path is `/`, not `/exports`.** The server exports with `fsid=0`, which
+makes `/exports` the NFSv4 pseudo-root, so a client mounting `:/exports` gets
+`No such file or directory`. `mount -t nfs <ip>:/` is the one that works.
+- **The address is in two places.** The upstream Deployment carries
+`NFS_SERVER`/`NFS_PATH` as env vars *and* in the `nfs-client-root` volume spec.
+The env vars tell the provisioner where to create subdirectories; the volume spec
+is what kubelet mounts. Patching only the env vars leaves kubelet mounting the
+sample `10.3.243.101:/ifs/kubernetes`. `install-nfs` sets both and reads back
+both.
+
+The node also needs the NFS mount helper: `sudo apt-get install -y nfs-common`.
+Without it kubelet answers `you might need a /sbin/mount.<type> helper program`,
+so `install-nfs` refuses up front and names the package.
 
 ## Runner map
 
@@ -46,7 +93,7 @@ If you want one volume shared by all four, that is a different design: it needs 
 
 **Verify it worked.** Before installing, expect `storage class: local-path,
 default=no`, `provisioner pod: absent`, and one line per environment showing
-`global-data: absent`.
+`env-data: absent`.
 
 ## Step 2: install the provisioner
 
@@ -60,19 +107,20 @@ A checksum mismatch stops with `checksum mismatch` and applies nothing.
 
 **Do it.** `make k0s-envs-build` then `make k0s-envs-deploy`
 
-**Verify it worked.** `kubectl get pvc -A` shows `global-data` **Bound** in each
-environment. `local-path` uses `WaitForFirstConsumer`, so a claim stays `Pending`
-until a pod uses it; that is why the deploy comes after the install.
+**Verify it worked.** `kubectl get pvc -A` shows `env-data` **Bound** in each
+environment. With `managed-nfs-storage` a claim binds immediately; `local-path`
+uses `WaitForFirstConsumer`, so if you are still on that class the claim stays
+`Pending` until a pod uses it.
 
 ## Step 4: prove the app reads and writes it
 
 **Do it.** `make k0s-storage-check`
 
-**Verify it worked.** Per environment: `global-data: Bound` and
-`app reads and writes /global-data`, ending in
+**Verify it worked.** Per environment: `env-data: Bound` and
+`app reads and writes /env-data`, ending in
 `Storage check passed: one Bound claim per environment, read and write proven.`
 
-The app exposes `/storage`, which prints `df -h /global-data` **and** a
+The app exposes `/storage`, which prints `df -h /env-data` **and** a
 write-then-read proof. The proof is the part that matters: `df` alone would look
 healthy even if the volume were not mounted, because it would describe the
 container filesystem.
@@ -115,13 +163,17 @@ does not delete data; removing the namespaces does.
 | `df` shows the container root | the volume is not mounted | check `volumeMounts` in `k0s/base/backend.yaml` |
 | `write+read: failed` | the volume is read-only or missing | read the error in the endpoint output |
 | mount fails on deploy | the claim is in the wrong namespace | overlays set the namespace; do not hardcode one |
+| provisioner stuck `ContainerCreating`, no events | kubelet cannot resolve the server name, or the path is the export root | use the ClusterIP and `/`; see the NFS notes above |
+| `mount failed: exit status 32` plus `/sbin/mount.<type>` | the node lacks the NFS mount helper | `sudo apt-get install -y nfs-common` |
 
 ## Recorded evidence
 
-- `bash scripts/test-k0s-storage.sh` prints `11 k0s storage cases passed`. It
+- `bash scripts/test-k0s-storage.sh` prints `19 k0s storage cases passed`. It
   stubs `kubectl` and `curl`, and it asserts the checksum guard, that `state` is
-  read-only, that `check` fails on an unbound claim or an unproven write, and that
-  `teardown` refuses without `K0S_STORAGE_ASSUME_YES`.
+  read-only, that `check` fails on an unbound claim or an unproven write, that
+  `teardown` refuses without `K0S_STORAGE_ASSUME_YES`, that `install-nfs` refuses
+  a node without `mount.nfs`, and that `install-nfs` refuses when the env vars are
+  right but the mounted volume still carries the upstream sample.
 Live run on the guest cluster, 2026-12-14:
 
 | Step | Result |
@@ -132,6 +184,18 @@ Live run on the guest cluster, 2026-12-14:
 | claims | `global-data` **Bound** in `em-dev`, `em-test`, `em-qa`, `em-prod`, 1Gi RWO |
 | `make k0s-storage-check` | `Storage check passed: one Bound claim per environment, read and write proven.` with `app reads and writes /global-data` per environment |
 | persistence | marker read `joke-app-b54976b65-k85kh 2026-12-14T12:14:35Z`; both `em-dev` pods deleted and the new pods came up as `bknd4` and `h452t`; the marker still read `k85kh 2026-12-14T12:14:35Z` |
+
+Live run of the NFS ReadWriteMany path, 2026-12-14:
+
+| Step | Result |
+|---|---|
+| `install-nfs` (before `nfs-common`) | refused with `no NFS mount helper` and named `apt-get install -y nfs-common` |
+| `install-nfs` (first attempt after) | provisioner stuck in `ContainerCreating`; kubelet mounting `10.3.243.101:/ifs/kubernetes` |
+| kubelet log | `Mounting arguments: -t nfs 10.3.243.101:/ifs/kubernetes`, `mount.nfs: Connection timed out` |
+| node resolver | `getent hosts nfs-server.nfs-storage.svc.cluster.local` → does not resolve |
+| node mount test | `<clusterIP>:/exports` → `No such file or directory`; `<clusterIP>:/` → mounts |
+| `install-nfs` (final) | `Provisioner points at 10.101.176.79:/ (env and volume)`, `NFS server and provisioner are Running` |
+| `check-nfs` | `NFS check passed: the ReadWriteMany path is ready.` |
 
 The persistence row is the one that matters: the marker kept the **old pod's
 hostname and timestamp**, so the file lived in the claim, not in a container.

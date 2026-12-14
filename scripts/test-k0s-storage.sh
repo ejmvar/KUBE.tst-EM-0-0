@@ -31,7 +31,7 @@ case "$args" in
     *'get pvc '*jsonpath=*) printf '%s' "${STUB_PVC:-Bound}" ;;
     *'cluster-info'*) printf 'Kubernetes control plane is running\n' ;;
     *'exec deployment/joke-app'*)
-        printf 'data dir: %s\n' "${STUB_DATA_DIR:-/global-data}"
+        printf 'data dir: %s\n' "${STUB_DATA_DIR:-/env-data}"
         if [[ ${STUB_ACCESS:-ok} == ok ]]; then
             printf 'write+read: ok (joke-app-abc 2026-12-12T00:00:00Z)\n'
         else
@@ -123,7 +123,7 @@ reset
 run state >"$scratch/out"
 grep -Fq 'storage class: local-path, default=true' "$scratch/out"
 grep -Fq 'provisioner pod: Running' "$scratch/out"
-grep -Fq 'em-dev/global-data: Bound' "$scratch/out"
+grep -Fq 'em-dev/env-data: Bound' "$scratch/out"
 if grep -Eq 'kubectl .*(apply|patch|delete|create) ' "$CALLS"; then
     echo 'state must not change anything' >&2
     exit 1
@@ -171,8 +171,8 @@ cases=$((cases + 1))
 # 5. check passes when the claim is Bound and the app proves read and write.
 reset
 run check >"$scratch/out"
-grep -Fq 'em-dev/global-data: Bound' "$scratch/out"
-grep -Fq 'app reads and writes /global-data' "$scratch/out"
+grep -Fq 'em-dev/env-data: Bound' "$scratch/out"
+grep -Fq 'app reads and writes /env-data' "$scratch/out"
 grep -Fq 'Storage check passed' "$scratch/out"
 cases=$((cases + 1))
 
@@ -182,7 +182,7 @@ if STUB_PVC=Pending run check >"$scratch/out" 2>&1; then
     echo 'check must fail on an unbound claim' >&2
     exit 1
 fi
-grep -Fq 'em-dev/global-data: Pending' "$scratch/out"
+grep -Fq 'em-dev/env-data: Pending' "$scratch/out"
 cases=$((cases + 1))
 
 # 7. check fails when the app cannot prove access, even with a Bound claim.
@@ -191,7 +191,7 @@ if STUB_ACCESS=fail run check >"$scratch/out" 2>&1; then
     echo 'check must fail when write access is not proven' >&2
     exit 1
 fi
-grep -Fq 'did not prove /global-data access' "$scratch/out"
+grep -Fq 'did not prove /env-data access' "$scratch/out"
 cases=$((cases + 1))
 
 # 8. check fails when the class is not the default one.

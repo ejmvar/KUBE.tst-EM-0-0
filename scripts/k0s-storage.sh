@@ -16,7 +16,7 @@ Usage: bash scripts/k0s-storage.sh {state|install|check|install-nfs|check-nfs|te
   install   Fetch the pinned provisioner manifest, verify its SHA256, apply it,
             mark the class default, and wait for the provisioner to be Ready.
   check     Verify the class is default, the provisioner runs, every environment
-            PVC is Bound, and the app reads and writes /global-data.
+            PVC is Bound, and the app reads and writes /env-data.
   install-nfs  Start an in-cluster NFS server and the NFS provisioner, then mark
                the NFS class default. This is the ReadWriteMany path.
   check-nfs    Verify the NFS server, the provisioner, and that the class is
@@ -32,7 +32,7 @@ PROVISIONER_URL=${PROVISIONER_URL:-https://raw.githubusercontent.com/rancher/loc
 PROVISIONER_SHA256=${PROVISIONER_SHA256:-fe682186b00400fe7e2b72bae16f63e47a56a6dcc677938c6642139ef670045e}
 PROVISIONER_NAMESPACE=${PROVISIONER_NAMESPACE:-local-path-storage}
 STORAGE_CLASS=${STORAGE_CLASS:-local-path}
-PVC_NAME=${PVC_NAME:-global-data}
+PVC_NAME=${PVC_NAME:-env-data}
 STORAGE_WAIT=${STORAGE_WAIT:-120}
 
 # ReadWriteMany path: an in-cluster NFS server plus the sig-storage provisioner,
@@ -146,10 +146,10 @@ cmd_check() {
             continue
         fi
         endpoint=$(bash "$repo/scripts/k0s-envs.sh" request "$env" /storage 2>/dev/null || true)
-        if grep -Fq 'write+read: ok' <<<"$endpoint" && grep -Fq "data dir: /global-data" <<<"$endpoint"; then
-            echo "$ns: app reads and writes /global-data"
+        if grep -Fq 'write+read: ok' <<<"$endpoint" && grep -Fq 'data dir: /env-data' <<<"$endpoint"; then
+            echo "$ns: app reads and writes /env-data"
         else
-            echo "$ns: the app did not prove /global-data access" >&2
+            echo "$ns: the app did not prove /env-data access" >&2
             [[ -n $endpoint ]] && printf '%s\n' "$endpoint" | sed 's/^/  /' >&2
             rc=1
         fi
