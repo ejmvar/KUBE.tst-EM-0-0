@@ -122,5 +122,25 @@ does not delete data; removing the namespaces does.
   stubs `kubectl` and `curl`, and it asserts the checksum guard, that `state` is
   read-only, that `check` fails on an unbound claim or an unproven write, and that
   `teardown` refuses without `K0S_STORAGE_ASSUME_YES`.
-- The live run is **not** recorded yet: it needs a running cluster with the four
-  environments.
+Live run on the guest cluster, 2026-12-14:
+
+| Step | Result |
+|---|---|
+| `make k0s-storage-install` | manifest fetched and checksum verified; class `local-path` created and marked default; `Provisioner is Running` |
+| `make k0s-storage-state` | `storage class: local-path, default=true`, provisioner `Running` |
+| `make k0s-envs-deploy` | `Deployed dev, test, qa, prod with 2 pods each.` |
+| claims | `global-data` **Bound** in `em-dev`, `em-test`, `em-qa`, `em-prod`, 1Gi RWO |
+| `make k0s-storage-check` | `Storage check passed: one Bound claim per environment, read and write proven.` with `app reads and writes /global-data` per environment |
+| persistence | marker read `joke-app-b54976b65-k85kh 2026-12-14T12:14:35Z`; both `em-dev` pods deleted and the new pods came up as `bknd4` and `h452t`; the marker still read `k85kh 2026-12-14T12:14:35Z` |
+
+The persistence row is the one that matters: the marker kept the **old pod's
+hostname and timestamp**, so the file lived in the claim, not in a container.
+
+Three defects the live run exposed that the stubs could not:
+
+- `podman save` refuses an existing archive, so a second build of any version failed
+  after the first one wrote the bundle. The bundle is now removed before saving.
+- `state` printed `default=` with an empty value for a missing class while this
+  runbook promised `default=no`.
+- `require_cluster` reported "The k0s API is not reachable" when the real cause was
+  `kubectl` missing from `PATH`, which sends a reader after the wrong problem.

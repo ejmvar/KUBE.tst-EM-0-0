@@ -22,9 +22,8 @@ S2. "modify the JOKE app to obtain df from a storage accessible as /global-data/
 - [x] T5 (S1) `scripts/test-k0s-storage.sh`, 11 stubbed cases. Route: inline.
       Evidence: L3.
 - [x] T6 (S1) Runners, runbook `docs/phase-7-k0s-storage.md`. Route: inline.
-- [ ] T7 (S1) Live run: provisioner Running, four claims Bound, endpoint proves
-      access, data survives a pod restart.
-      Blocked outside this sandbox: needs the guest.
+- [x] T7 (S1) Live run: provisioner Running, four claims Bound, endpoint proves
+      access, data survives a pod restart. Route: the user's guest. Evidence: L5.
 
 ## Log
 
@@ -46,3 +45,18 @@ L3. (evidence) `bash scripts/test-k0s-storage.sh` -> "11 k0s storage cases passe
 L4. (decision) One claim per environment rather than one shared volume. The
     constitution asks for isolation between environments, and `local-path` is
     `ReadWriteOnce`; sharing would need NFS or CephFS.
+
+L5. (evidence, live, 2026-12-14) Install verified the checksum and marked the class
+    default; the provisioner reached Running. Deploy rolled out the four
+    environments and all four `global-data` claims came up Bound (1Gi RWO,
+    local-path, WaitForFirstConsumer). `k0s:storage:check` passed in all four with
+    "app reads and writes /global-data". Persistence: the marker read
+    `joke-app-b54976b65-k85kh 2026-12-14T12:14:35Z`, both em-dev pods were deleted,
+    new pods came up as bknd4 and h452t, and the marker still read the old hostname
+    and timestamp, so the file lived in the claim and not in a container.
+
+L6. (defects found only on the live run) `podman save` refuses an existing archive,
+    so a rebuilt version failed after the first bundle was written; `state` printed
+    `default=` empty where the runbook promised `default=no`; and `require_cluster`
+    blamed the API when `kubectl` was simply missing from PATH. All three are fixed
+    and covered by a case.

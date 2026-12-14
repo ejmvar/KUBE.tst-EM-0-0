@@ -437,4 +437,12 @@ kubectl --kubeconfig $K0S_KUBECONFIG cluster-info
 EOF
 cases=$((cases + 1))
 
+# A missing kubectl is reported as such, not as an unreachable API.
+if PATH=/usr/bin:/bin bash "$repo/scripts/k0s-envs.sh" request dev /health >"$scratch/missing" 2>&1; then
+    echo 'request must fail when kubectl is missing' >&2
+    exit 1
+fi
+grep -Fq 'kubectl is not on PATH' "$scratch/missing"
+cases=$((cases + 1))
+
 echo "$cases k0s envs cases passed"
