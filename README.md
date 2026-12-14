@@ -53,6 +53,9 @@ configured workstation, pass `--env workstation` to mise.
 
 Run `bash scripts/test-kind-lab.sh` to test command routing without a cluster.
 
+The k0s track needs a Linux host with `sudo`; to create one as a libvirt/KVM guest,
+follow the [lab VM runbook](docs/phase-6-lab-vm.md) and start with `make vm-preflight`.
+
 After a host reboot, run `make boot-check` to confirm the kind and k0s clusters
 are active. To restore the clusters you enabled automatically, use
 `make boot-autostart-enable`; see the [boot recovery runbook](docs/phase-5-boot-recovery.md).
