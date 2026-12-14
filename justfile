@@ -321,9 +321,6 @@ k0s-test:
     mise run k0s:test
 
 # Explain Phase 2 without running it.
-kind-phase2-explanation:
-    @bash scripts/kind-phase2-explanation.sh
-
 # Explain the post-reboot review and autostart steps.
 boot-autostart-explanation:
     @bash scripts/boot-recovery-explanation.sh

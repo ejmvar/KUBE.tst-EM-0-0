@@ -81,3 +81,45 @@ every stage of development must add testing (TDD always)
   unintended cross-namespace traffic and secret access are blocked.
 - Keep `backend-lab` as the existing rollout sandbox. The example release
   namespaces are reserved for future use; this convention does not create them.
+
+# Helper scripts: stored, never inline
+
+Every non-trivial shell action must live in a file in this repository. Do not build
+behaviour out of ad-hoc inline code, chained `sed` expressions, or heredocs passed to
+`python3 -c` inside a terminal or an agent session.
+
+## The two rules
+
+1. **Store it.** If an action needs more than a single command, write it as a script
+   in `./scripts-helpers/` and call that. Quoting, escaping, and multi-line blocks
+   inside an inline command are where mistakes hide: a wildcard quoted by accident
+   becomes a literal, a `|` used as a `sed` delimiter collides with alternation, and
+   a block inserted by an ad-hoc edit can be inserted twice without anyone noticing.
+   None of those failures are visible in the command that caused them.
+2. **Document it.** Every helper carries, next to it, where it is used, when to use
+   it, why it exists, and what a correct run prints. `scripts-helpers/README.md`
+   holds that for the whole directory.
+
+## Why this is not bureaucracy
+
+The failures this rule prevents are all silent-until-late:
+
+- A duplicated Makefile block reached `main` because it was inserted by an inline
+  edit that could not tell an already-present block from an absent one.
+- Three test fixtures broke in a row for quoting reasons inside one-liner edits.
+- A pinned manifest was fetched and patched in place with a `sed` whose pattern never
+  matched the real placeholder, so the provisioner pointed at an address that did not
+  exist and the only signal was a mount timeout minutes later.
+
+Each is cheap to prevent with a stored script reviewed once, and expensive to find
+from its symptom.
+
+## Where helpers live
+
+- `./scripts-helpers/` is for repository tooling: fetching a pinned file, computing a
+  digest, talking to the lab guest, checking that the runners agree.
+- `./scripts/` remains the home of the workflows the runbooks execute. A helper is
+  something a workflow or a maintainer calls; it is not itself a documented workflow,
+  so it does not need a Make, Just, and mise entry.
+- A helper that a runbook tells an operator to run does belong in `./scripts/` with
+  its runner entries, because then it is part of the operator's surface.
