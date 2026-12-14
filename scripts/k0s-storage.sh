@@ -50,8 +50,11 @@ pvc_state() {
 }
 
 cmd_state() {
+    local is_default
+    is_default=$(class_default)
+    [[ -n $is_default ]] || is_default=no
     echo "provisioner: $PROVISIONER_VERSION ($PROVISIONER_NAMESPACE)"
-    echo "storage class: $STORAGE_CLASS, default=$(class_default || echo no)"
+    echo "storage class: $STORAGE_CLASS, default=$is_default"
     echo "provisioner pod: $(provisioner_state)"
     kube get storageclass 2>/dev/null || echo "  no storage classes"
     local env ns state

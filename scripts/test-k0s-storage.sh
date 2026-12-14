@@ -16,7 +16,7 @@ cat >"$scratch/bin/kubectl" <<'STUB'
 printf 'kubectl %s\n' "$*" >>"$CALLS"
 args="$*"
 case "$args" in
-    *'get storageclass'*'jsonpath='*'is-default-class'*) printf '%s' "${STUB_CLASS_DEFAULT:-true}" ;;
+    *'get storageclass'*'jsonpath='*'is-default-class'*) printf '%s' "${STUB_CLASS_DEFAULT-true}" ;;
     *'get storageclass'*) printf 'NAME          PROVISIONER\nlocal-path    rancher.io/local-path\n' ;;
     *'get pods'*'local-path-provisioner'*) printf '%s' "${STUB_PROVISIONER:-Running}" ;;
     *'get pvc '*jsonpath=*) printf '%s' "${STUB_PVC:-Bound}" ;;
@@ -79,6 +79,12 @@ if grep -Eq 'kubectl .*(apply|patch|delete|create) ' "$CALLS"; then
     echo 'state must not change anything' >&2
     exit 1
 fi
+cases=$((cases + 1))
+
+# 1b. With no class at all, state says default=no instead of leaving it blank.
+reset
+STUB_CLASS_DEFAULT='' run state >"$scratch/out"
+grep -Fq 'storage class: local-path, default=no' "$scratch/out"
 cases=$((cases + 1))
 
 # 2. install refuses a manifest whose checksum does not match, before applying it.

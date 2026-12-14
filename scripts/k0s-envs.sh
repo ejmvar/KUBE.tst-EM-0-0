@@ -73,6 +73,9 @@ cmd_build() {
     fi
 
     mkdir -p "$(dirname -- "$K0S_IMAGE_TAR")"
+    # podman save fails with "docker-archive doesn't support modifying existing
+    # images" when the target exists, so the previous bundle is removed first.
+    rm -f -- "$K0S_IMAGE_TAR"
     case "$K0S_IMAGE_ENGINE" in
         podman) podman save --format docker-archive -o "$K0S_IMAGE_TAR" "$image" ;;
         docker) docker save -o "$K0S_IMAGE_TAR" "$image" ;;
