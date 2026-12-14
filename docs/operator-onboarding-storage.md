@@ -181,9 +181,8 @@ loop.
 
 ## Target layout: /local-data, /env-data, /world-data
 
-This is the agreed design. `/local-data` and `/env-data` are **implemented**;
-`/world-data` is **not**, and the table says what each path means so the code and
-the docs cannot drift.
+This is the agreed design. `/local-data`, `/env-data` and `/world-data` are all
+**implemented**; `/world-data` exists in dev, test and qa only, never in production.
 
 | Path | Lifetime | Sharing | Access policy |
 |---|---|---|---|
@@ -195,10 +194,11 @@ the docs cannot drift.
 
 - `/env-data`: `nfs-subdir-external-provisioner` creates **one directory per claim**,
   so `em-dev` mounts its own and cannot address another environment's path at all.
-- `/world-data`: one volume, but each environment gets
-  `/world-data/<env>/` with its own group ownership and `0770`. Pods run with a
-  per-environment `fsGroup`, so the filesystem, not a convention, decides who reads
-  what. A convention alone would be a comment, not a control.
+- `/world-data`: one volume, but each environment gets its own PersistentVolume over
+the same export, rooted at `/world/<env>`. Because the pod's own mount starts at its
+directory, it cannot name a sibling path at all. The earlier idea of a per-environment
+`fsGroup` would have enforced nothing: `fsGroup` is a kubelet mechanism for local and
+CSI volumes and is ignored on NFS.
 
 ### Why not `local-path` for these
 
@@ -222,4 +222,4 @@ style scratch and for node-local caches where locality is the point.
 - `RWX` across two nodes: the lab has one node, so cross-node sharing cannot be
   tested here until a second node exists. What is proven is that both replicas of an
   environment mount the same NFS-backed claim.
-- `/world-data`: design agreed, code pending.
+- `/world-data`: implemented and verified; production has no claim and no mount.

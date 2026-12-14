@@ -235,6 +235,10 @@ Live run of the NFS ReadWriteMany path, 2026-12-14:
 | `make k0s-storage-check` | passed in all four with `app reads and writes /env-data` |
 | `make k0s-rwx-proof` (`dev`) | `writer pod: joke-app-5b7c67b44c-dgwsd`, `reader pod: joke-app-5b7c67b44c-rjlw6`, token `20261214T220841Z-joke-app-5b7c67b44c-dgwsd` read back unchanged, `RWX proof passed` |
 | `bash scripts/k0s-rwx-proof.sh qa` | writer `...-8fpss`, reader `...-bhdgs`, same token both sides, `RWX proof passed` |
+| `k0s-world-data-install` | `created /exports/world/dev /exports/world/test /exports/world/qa on the NFS server`, `applied world-data volumes and claims`, `every world-data claim is Bound` |
+| `k0s-world-data-check` | three PV and three claims `Bound`; `dev wrote world-data-check-1137471 into /exports/world/dev`; `world-data check passed: one volume per environment, isolated by path.` |
+| production | volumes `env-data local-data` only, no `world-data` |
+| dev | volumes `world-data env-data local-data` |
 
 The persistence row is the one that matters: the marker kept the **old pod's
 hostname and timestamp**, so the file lived in the claim, not in a container.
