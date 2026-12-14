@@ -395,3 +395,15 @@ vm-destroy:
 # Test the VM scripts without libvirt or a VM.
 vm-test:
     mise run vm:test
+
+# Read the cluster state over ssh, read-only.
+k0s-status-remote:
+    VM_HOST=${VM_HOST:?set VM_HOST, see make vm-ip} mise run k0s:status:remote
+
+# Explain the remote status workflow.
+k0s-status-remote-explanation:
+    @bash scripts/k0s-status-remote-explanation.sh
+
+# Test the remote status script with a stubbed ssh.
+k0s-status-remote-test:
+    mise run k0s:status:remote:test

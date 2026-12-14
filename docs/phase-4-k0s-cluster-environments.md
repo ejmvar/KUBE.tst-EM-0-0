@@ -51,6 +51,28 @@ Each Make and Just recipe uses hyphens where the mise task uses colons.
 
 The [cluster explanation script](../scripts/k0s-cluster-explanation.sh) and [environment explanation script](../scripts/k0s-envs-explanation.sh) give the ordered actions and their expected signals without running the workflow.
 
+## See the current state from the workstation
+
+`make k0s-cluster-state` and `k0s-cluster-check` must run **inside** the guest. Over
+SSH they fail with `mise: No such file or directory`, because an SSH command runs a
+non-interactive shell that never reads the login profile, so `$HOME/.local/bin` is
+not on `PATH` and the Makefile recipes cannot find `mise`.
+
+Use the read-only helper instead:
+
+```bash
+make vm-ip                                     # the guest address
+VM_HOST=<address> make k0s-status-remote       # every section
+VM_HOST=<address> make k0s-status-remote SECTION=node
+```
+
+Sections: `host`, `k0s`, `node`, `namespaces`, `workloads`, `services`,
+`endpoints`, `storage`, `events`. It sends read commands only, and the test asserts
+that no write command ever leaves it.
+
+The `workloads` section prints each lab pod's restart count and the reason of its
+last termination, which is how pod restarts get explained instead of guessed.
+
 ## Step 0: Record the zero state
 
 **Objective.** Record the host and confirm there is no k0s cluster or workflow kubeconfig before starting. This check is read-only and does not create `.k0s/`.
