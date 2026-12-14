@@ -6,4 +6,28 @@ resources:
   - ../../base
 replicas:
   - name: joke-app
-    count: 2
+# /world-data is the shared volume: same mount in dev, test and qa, different underlying
+# PersistentVolume per environment. Production deliberately omits this patch, because a
+# writable volume its neighbours can reach is not something production should mount.
+#
+# The patch is inlined instead of referenced from k0s/world-data/: kubectl's bundled
+# kustomize refuses a patch file that lives outside the overlay directory, and a dozen
+# duplicated lines are cheaper than loosening that restriction for every build here.
+patches:
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: joke-app
+      spec:
+        template:
+          spec:
+            volumes:
+              - name: world-data
+                persistentVolumeClaim:
+                  claimName: world-data
+            containers:
+              - name: joke-app
+                volumeMounts:
+                  - name: world-data
+                    mountPath: /world-data

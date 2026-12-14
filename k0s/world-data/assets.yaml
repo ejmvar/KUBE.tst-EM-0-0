@@ -1,0 +1,119 @@
+# One PersistentVolume per environment, all pointing at the same NFS export but rooted
+# at a different directory. That is what makes /world-data shared and isolated at the
+# same time: every environment writes to the real same filesystem, and none of them can
+# name another environment's directory, because its own mount does not contain it.
+#
+# The server address is a placeholder on purpose: the NFS server is a ClusterIP, which
+# is not knowable until the Service exists. scripts/k0s-world-data.sh fills it from the
+# live Service and applies this file, so the address is written down once, here, and
+# never inside three overlay manifests.
+#
+# fsGroup is deliberately absent. It is a kubelet mechanism for local and CSI volumes;
+# on an NFS volume it is ignored, so a design that relied on it would enforce nothing.
+# Isolation comes from spec.nfs.path instead, which the server cannot be talked out of.
+#
+# world-data is not mounted in production: prod has no claim here and no volume mount.
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: world-data-dev
+  labels:
+    app: joke-app
+    world-data-env: dev
+spec:
+  storageClassName: world-data
+  capacity:
+    storage: 1Gi
+  accessModes:
+    - ReadWriteMany
+  persistentVolumeReclaimPolicy: Retain
+  nfs:
+    server: __NFS_SERVER__
+    path: /world/dev
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: world-data-test
+  labels:
+    app: joke-app
+    world-data-env: test
+spec:
+  storageClassName: world-data
+  capacity:
+    storage: 1Gi
+  accessModes:
+    - ReadWriteMany
+  persistentVolumeReclaimPolicy: Retain
+  nfs:
+    server: __NFS_SERVER__
+    path: /world/test
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: world-data-qa
+  labels:
+    app: joke-app
+    world-data-env: qa
+spec:
+  storageClassName: world-data
+  capacity:
+    storage: 1Gi
+  accessModes:
+    - ReadWriteMany
+  persistentVolumeReclaimPolicy: Retain
+  nfs:
+    server: __NFS_SERVER__
+    path: /world/qa
+---
+# Static binding: each claim names its volume, so the binding is a fact in the manifest
+# rather than something a provisioner decides at runtime.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: world-data
+  namespace: em-dev
+  labels:
+    app: joke-app
+spec:
+  storageClassName: world-data
+  volumeName: world-data-dev
+  accessModes:
+    - ReadWriteMany
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: world-data
+  namespace: em-test
+  labels:
+    app: joke-app
+spec:
+  storageClassName: world-data
+  volumeName: world-data-test
+  accessModes:
+    - ReadWriteMany
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: world-data
+  namespace: em-qa
+  labels:
+    app: joke-app
+spec:
+  storageClassName: world-data
+  volumeName: world-data-qa
+  accessModes:
+    - ReadWriteMany
+  resources:
+    requests:
+      storage: 1Gi

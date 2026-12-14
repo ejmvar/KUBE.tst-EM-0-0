@@ -146,6 +146,38 @@ bash scripts/k0s-envs.sh request dev /storage
 **first** write, not a fresh one. That is what proves persistence: a container
 filesystem would lose it.
 
+## world-data: one volume per environment, one export
+
+`/world-data` is the shared writable space for dev, test and qa. Production never
+mounts it: a writable volume the neighbouring environments can reach is not a risk
+production should take for log or metric handoff.
+
+| Action | mise | Make | Just |
+| --- | --- | --- | --- |
+| Report it | `mise run k0s:world-data:state` | `make k0s-world-data-state` | `just k0s-world-data-state` |
+| Create it | `mise run k0s:world-data:install` | `make k0s-world-data-install` | `just k0s-world-data-install` |
+| Verify it | `mise run k0s:world-data:check` | `make k0s-world-data-check` | `just k0s-world-data-check` |
+
+**Do it.** `make k0s-world-data-install`, then `make k0s-envs-deploy`, then
+`make k0s-world-data-check`.
+
+**Verify it worked.** `created /exports/world/dev /exports/world/test /exports/world/qa`,
+`every world-data claim is Bound`, then
+`world-data check passed: one volume per environment, isolated by path.`
+
+### Why a volume per environment and not one volume with subdirectories
+
+A PVC cannot be shared across namespaces, so "one volume for everybody" would have to
+be an `nfs:` volume written directly into the Deployment. That works, but it puts the
+server address in every overlay and makes the isolation a `mountPath`/`subPath`
+convention inside the pod spec, where a later edit can drop it. With one
+PersistentVolume per environment the isolation is a field the API validates, and the
+address lives once, in `k0s/world-data/assets.yaml`, filled in by the install action.
+
+One correction to the original design: the per-environment `fsGroup` was never going
+to enforce anything. `fsGroup` is a kubelet mechanism for local and CSI volumes and is
+ignored on NFS. The path does the work.
+
 ## Step 6: remove the provisioner
 
 **Do it.** `K0S_STORAGE_ASSUME_YES=yes make k0s-storage-teardown`

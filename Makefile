@@ -257,3 +257,13 @@ k0s-rwx-proof-explanation: # explain the RWX proof, read-only
 	mise run k0s:rwx-proof:explanation
 k0s-rwx-proof-test: # test the RWX proof with a stubbed kubectl
 	mise run k0s:rwx-proof:test
+k0s-world-data-state: # report the world-data volumes and claims
+	mise run k0s:world-data:state
+k0s-world-data-install: # create the per-environment world-data volumes
+	mise run k0s:world-data:install
+k0s-world-data-check: # verify world-data is bound and isolated
+	mise run k0s:world-data:check
+k0s-world-data-explanation: # explain the world-data workflow, read-only
+	mise run k0s:world-data:explanation
+k0s-world-data-test: # test the world-data workflow with a stubbed kubectl
+	mise run k0s:world-data:test
