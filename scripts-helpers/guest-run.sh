@@ -17,7 +17,7 @@ GUEST_REPO=${GUEST_REPO:-em-lab}
 VM_SSH_OPTS=${VM_SSH_OPTS:--o BatchMode=yes -o ConnectTimeout=10}
 GUEST_SSH_KEY=${GUEST_SSH_KEY:-}
 
-ssh_args=($VM_SSH_OPTS)
+read -r -a ssh_args <<< "$VM_SSH_OPTS"
 [[ -n $GUEST_SSH_KEY ]] && ssh_args+=(-i "$GUEST_SSH_KEY")
 
 # ssh joins the remote command's arguments with spaces and lets the remote shell parse
@@ -26,7 +26,6 @@ ssh_args=($VM_SSH_OPTS)
 # one space-free token.
 payload=$(printf '%s\0' "$@" | base64 -w0)
 
-# shellcheck disable=SC2086
 ssh "${ssh_args[@]}" "$VM_USER@$VM_HOST" bash -s -- "$GUEST_REPO" "$payload" <<'REMOTE'
 set -uo pipefail
 
