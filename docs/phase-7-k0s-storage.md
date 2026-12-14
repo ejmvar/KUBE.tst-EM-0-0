@@ -174,6 +174,9 @@ does not delete data; removing the namespaces does.
   `teardown` refuses without `K0S_STORAGE_ASSUME_YES`, that `install-nfs` refuses
   a node without `mount.nfs`, and that `install-nfs` refuses when the env vars are
   right but the mounted volume still carries the upstream sample.
+- `bash scripts/test-k0s-rwx-proof.sh` prints `8 k0s rwx-proof cases passed`. It
+  covers the pass, `--keep`, a single replica, no replicas, different bytes read
+  back, nothing read back, and that usage touches no cluster.
 Live run on the guest cluster, 2026-12-14:
 
 | Step | Result |
@@ -196,6 +199,8 @@ Live run of the NFS ReadWriteMany path, 2026-12-14:
 | node mount test | `<clusterIP>:/exports` → `No such file or directory`; `<clusterIP>:/` → mounts |
 | `install-nfs` (final) | `Provisioner points at 10.101.176.79:/ (env and volume)`, `NFS server and provisioner are Running` |
 | `check-nfs` | `NFS check passed: the ReadWriteMany path is ready.` |
+| claims after the layout switch | `env-data` **Bound** in all four environments, 1Gi **RWX**, `managed-nfs-storage` |
+| `make k0s-storage-check` | passed in all four with `app reads and writes /env-data` |
 
 The persistence row is the one that matters: the marker kept the **old pod's
 hostname and timestamp**, so the file lived in the claim, not in a container.

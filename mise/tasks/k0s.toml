@@ -104,3 +104,15 @@ run = "bash scripts/k0s-storage.sh install-nfs"
 ["k0s:storage:check-nfs"]
 description = "Verify the NFS server, provisioner and default class read-only"
 run = "bash scripts/k0s-storage.sh check-nfs"
+
+["k0s:rwx-proof"]
+description = "Prove two replicas of one environment share env-data"
+run = "bash scripts/k0s-rwx-proof.sh"
+
+["k0s:rwx-proof:explanation"]
+description = "Explain the RWX proof without touching the cluster"
+run = "bash scripts/k0s-rwx-proof-explanation.sh"
+
+["k0s:rwx-proof:test"]
+description = "Test the RWX proof with a stubbed kubectl"
+run = "bash scripts/test-k0s-rwx-proof.sh"

@@ -251,3 +251,9 @@ vm-test: # test the VM scripts without libvirt or a VM
 
 help: # show available development and kind commands
 	@grep -E '^[a-zA-Z0-9_-]+:.*#' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*# "}; {printf "%-24s %s\n", $$1, $$2}'
+k0s-rwx-proof: # prove two replicas of an environment share env-data
+	VM_HOST=$${VM_HOST:?set VM_HOST, see make vm-ip} mise run k0s:rwx-proof
+k0s-rwx-proof-explanation: # explain the RWX proof, read-only
+	mise run k0s:rwx-proof:explanation
+k0s-rwx-proof-test: # test the RWX proof with a stubbed kubectl
+	mise run k0s:rwx-proof:test

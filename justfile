@@ -439,3 +439,14 @@ k0s-storage-install-nfs:
 # Verify the NFS stack read-only.
 k0s-storage-check-nfs:
     mise run k0s:storage:check-nfs
+# Prove two replicas of an environment share env-data.
+k0s-rwx-proof:
+    mise run k0s:rwx-proof
+
+# Explain the RWX proof, read-only.
+k0s-rwx-proof-explanation:
+    mise run k0s:rwx-proof:explanation
+
+# Test the RWX proof with a stubbed kubectl.
+k0s-rwx-proof-test:
+    mise run k0s:rwx-proof:test
