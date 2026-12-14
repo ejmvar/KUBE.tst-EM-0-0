@@ -201,6 +201,8 @@ Live run of the NFS ReadWriteMany path, 2026-12-14:
 | `check-nfs` | `NFS check passed: the ReadWriteMany path is ready.` |
 | claims after the layout switch | `env-data` **Bound** in all four environments, 1Gi **RWX**, `managed-nfs-storage` |
 | `make k0s-storage-check` | passed in all four with `app reads and writes /env-data` |
+| `make k0s-rwx-proof` (`dev`) | `writer pod: joke-app-5b7c67b44c-dgwsd`, `reader pod: joke-app-5b7c67b44c-rjlw6`, token `20261214T220841Z-joke-app-5b7c67b44c-dgwsd` read back unchanged, `RWX proof passed` |
+| `bash scripts/k0s-rwx-proof.sh qa` | writer `...-8fpss`, reader `...-bhdgs`, same token both sides, `RWX proof passed` |
 
 The persistence row is the one that matters: the marker kept the **old pod's
 hostname and timestamp**, so the file lived in the claim, not in a container.
