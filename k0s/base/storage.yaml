@@ -1,0 +1,16 @@
+# One claim per environment namespace, mounted at /global-data by the app.
+# The overlay's namespace makes each environment get its own volume, so the four
+# environments stay isolated while sharing the same StorageClass.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: global-data
+  labels:
+    app: joke-app
+spec:
+  storageClassName: local-path
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi

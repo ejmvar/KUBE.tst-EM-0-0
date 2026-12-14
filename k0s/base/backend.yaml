@@ -15,13 +15,20 @@ spec:
         app: joke-app
     spec:
       automountServiceAccountToken: false
+      volumes:
+        - name: global-data
+          persistentVolumeClaim:
+            claimName: global-data
       containers:
         - name: joke-app
-          image: localhost/joke-app:0.1.1
+          image: localhost/joke-app:0.1.2
           imagePullPolicy: Never
           ports:
             - name: http
               containerPort: 8080
+          volumeMounts:
+            - name: global-data
+              mountPath: /global-data
           readinessProbe:
             httpGet:
               path: /health

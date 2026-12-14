@@ -8,11 +8,12 @@ source "$repo/scripts/k0s-common.sh"
 
 usage() {
     cat >&2 <<'TEXT'
-Usage: bash scripts/k0s-envs.sh {build|deploy|check|teardown}
+Usage: bash scripts/k0s-envs.sh {build|deploy|check|request|teardown}
 
   build     Build the app image if needed and import it into the k0s containerd.
   deploy    Create or reuse the environment namespaces and roll out two pods in each.
   check     Verify two Ready pods per environment and answer each Service over cluster DNS.
+  request <env> <path>  Fetch one path from an environment Service over cluster DNS.
   teardown  Delete only the namespaces this workflow labelled as managed.
 
 Environments are read from K0S_ENVIRONMENTS (default: dev test qa prod).
@@ -196,8 +197,20 @@ cmd_teardown() {
     echo "Teardown passed: only the managed environment namespaces were removed."
 }
 
+cmd_request() {
+    local env=${1:-} path=${2:-}
+    [[ -n $env && -n $path ]] || { usage; exit 2; }
+    case " $K0S_ENVIRONMENTS " in
+        *" $env "*) ;;
+        *) echo "Unknown environment: $env (expected one of: $K0S_ENVIRONMENTS)" >&2; return 2 ;;
+    esac
+    require_cluster
+    http_get "$K0S_NAMESPACE_PREFIX$env" "$path"
+}
+
 case "${1:-}" in
     build) cmd_build ;;
+    request) shift; cmd_request "${1:-}" "${2:-}" ;;
     deploy) cmd_deploy ;;
     check) cmd_check ;;
     teardown) cmd_teardown ;;
