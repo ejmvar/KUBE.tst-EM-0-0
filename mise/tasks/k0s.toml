@@ -57,6 +57,18 @@ run = "bash scripts/k0s-envs.sh teardown"
 ["k0s:test"]
 description = "Test the k0s scripts and manifests without a cluster"
 run = "bash scripts/test-k0s-cluster.sh && bash scripts/test-k0s-envs.sh"
+["k0s:status:remote"]
+description = "Read the cluster state from the workstation over ssh, read-only"
+run = "bash scripts/k0s-status-remote.sh"
+
+["k0s:status:remote:explanation"]
+description = "Explain the remote status workflow without running it"
+run = "bash scripts/k0s-status-remote-explanation.sh"
+
+["k0s:status:remote:test"]
+description = "Test the remote status script with a stubbed ssh"
+run = "bash scripts/test-k0s-status-remote.sh"
+
 ["k0s:storage:state"]
 description = "Report the StorageClass, provisioner and per-environment claims"
 run = "bash scripts/k0s-storage.sh state"

@@ -188,6 +188,16 @@ k0s-storage-test: # test the storage workflow without a cluster
 # ==============================
 # boot recovery after a host reboot
 # ------------------------------
+k0s-status-remote: # read the cluster state over ssh, read-only
+	VM_HOST=$${VM_HOST:?set VM_HOST, see make vm-ip} mise run k0s:status:remote
+k0s-status-remote-explanation: # explain the remote status workflow
+	@bash scripts/k0s-status-remote-explanation.sh
+k0s-status-remote-test: # test the remote status script with a stubbed ssh
+	mise run k0s:status:remote:test
+
+# ==============================
+# boot recovery after a host reboot
+# ------------------------------
 boot-autostart-explanation: # explain the post-reboot review and autostart steps
 	@bash scripts/boot-recovery-explanation.sh
 boot-state: # report the runtime, linger, the unit, and both clusters
