@@ -184,6 +184,10 @@ k0s-storage-teardown: # remove the provisioner and the class only
 	mise run k0s:storage:teardown
 k0s-storage-test: # test the storage workflow without a cluster
 	mise run k0s:storage:test
+k0s-kubeconfig: # write a workstation kubeconfig pointing at the guest
+	VM_HOST=$${VM_HOST:?set VM_HOST, see make vm-ip} mise run k0s:kubeconfig
+k0s-kubeconfig-test: # test the kubeconfig helper with a stubbed ssh
+	mise run k0s:kubeconfig:test
 
 # ==============================
 # boot recovery after a host reboot

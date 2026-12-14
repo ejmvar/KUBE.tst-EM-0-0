@@ -88,3 +88,11 @@ run = "bash scripts/k0s-storage.sh teardown"
 ["k0s:storage:test"]
 description = "Test the storage workflow with stubbed kubectl and curl"
 run = "bash scripts/test-k0s-storage.sh"
+
+["k0s:kubeconfig"]
+description = "Write a workstation kubeconfig whose server points at the guest"
+run = "bash scripts/k0s-kubeconfig.sh"
+
+["k0s:kubeconfig:test"]
+description = "Test the kubeconfig helper with a stubbed ssh"
+run = "bash scripts/test-k0s-kubeconfig.sh"

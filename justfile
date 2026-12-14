@@ -426,3 +426,11 @@ k0s-storage-teardown:
 # Test the storage workflow without a cluster.
 k0s-storage-test:
     mise run k0s:storage:test
+
+# Write a workstation kubeconfig pointing at the guest.
+k0s-kubeconfig:
+    VM_HOST=${VM_HOST:?set VM_HOST, see make vm-ip} mise run k0s:kubeconfig
+
+# Test the kubeconfig helper with a stubbed ssh.
+k0s-kubeconfig-test:
+    mise run k0s:kubeconfig:test
