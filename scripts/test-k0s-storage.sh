@@ -22,8 +22,11 @@ case "$args" in
     *'get pods'*'app=nfs-server'*) printf '%s' "${STUB_NFS_SERVER:-Running}" ;;
     *'set env deployment/nfs-client-provisioner'*) exit 0 ;;
     *'get service nfs-server'*) printf '10.101.176.79' ;;
+    *'patch deployment nfs-client-provisioner'*) exit 0 ;;
     *'get deployment nfs-client-provisioner'*'NFS_SERVER'*) printf '10.101.176.79' ;;
     *'get deployment nfs-client-provisioner'*'NFS_PATH'*) printf '/' ;;
+    *'get deployment nfs-client-provisioner'*'.volumes[0].nfs.server'*) printf '%s' "${STUB_VOLUME_SERVER:-10.101.176.79}" ;;
+    *'get deployment nfs-client-provisioner'*'.volumes[0].nfs.path'*) printf '%s' "${STUB_VOLUME_PATH:-/}" ;;
     *'get pods'*'nfs-client-provisioner'*) printf '%s' "${STUB_NFS_PROVISIONER:-Running}" ;;
     *'get pvc '*jsonpath=*) printf '%s' "${STUB_PVC:-Bound}" ;;
     *'cluster-info'*) printf 'Kubernetes control plane is running\n' ;;
@@ -255,7 +258,7 @@ grep -Fq 'nfs-server.yaml' "$CALLS"
 grep -Fq 'is-default-class' "$CALLS"
 grep -Fq "NFS server and provisioner are Running" "$scratch/out"
 grep -Fq 'Marked managed-nfs-storage as the default storage class' "$scratch/out"
-grep -Fq 'Provisioner points at 10.101.176.79:/' "$scratch/out"
+grep -Fq 'Provisioner points at 10.101.176.79:/ (env and volume)' "$scratch/out"
 grep -Fq 'set env deployment/nfs-client-provisioner' "$CALLS"
 cases=$((cases + 1))
 
@@ -269,6 +272,21 @@ fi
 grep -Fq 'no NFS mount helper' "$scratch/out"
 grep -Fq 'apt-get install -y nfs-common' "$scratch/out"
 cases=$((cases + 1))
+
+# 14c. install-nfs fails when the env vars are right but the mounted volume still
+# carries the upstream sample, which is exactly how the live cluster failed: kubelet
+# mounts the volume spec, so a green env readback proves nothing about the mount.
+reset
+export STUB_NFS_SERVER=Running STUB_NFS_PROVISIONER=Running
+export STUB_VOLUME_SERVER=10.3.243.101 STUB_VOLUME_PATH=/ifs/kubernetes
+if run install-nfs >"$scratch/out" 2>&1; then
+    echo 'install-nfs must refuse a volume that still points at the sample address' >&2
+    exit 1
+fi
+grep -Fq 'the mounted volume is 10.3.243.101:/ifs/kubernetes' "$scratch/out"
+grep -Fq 'kubelet mounts this, not the env vars' "$scratch/out"
+cases=$((cases + 1))
+unset STUB_VOLUME_SERVER STUB_VOLUME_PATH
 
 # 15. install-nfs fails when the stack never reaches Running.
 reset

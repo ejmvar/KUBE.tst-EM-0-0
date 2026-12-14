@@ -245,19 +245,33 @@ cmd_install_nfs() {
             { fail "could not read the nfs-server ClusterIP; is the Service applied?"; return 1; }
     fi
 
+    # The server and the path live in two places in this Deployment, and both matter:
+    # the env vars tell the provisioner where to create subdirectories, and the volume
+    # spec is what kubelet actually mounts. Patching only the env vars leaves kubelet
+    # mounting the sample address 10.3.243.101:/ifs/kubernetes, which times out.
     kube -n "$NFS_NAMESPACE" set env deployment/nfs-client-provisioner \
         "NFS_SERVER=$NFS_SERVER" "NFS_PATH=$NFS_PATH" >/dev/null
+    kube -n "$NFS_NAMESPACE" patch deployment nfs-client-provisioner --type strategic \
+        -p "{\"spec\":{\"template\":{\"spec\":{\"volumes\":[{\"name\":\"nfs-client-root\",\"nfs\":{\"server\":\"$NFS_SERVER\",\"path\":\"$NFS_PATH\"}}]}}}}" >/dev/null
 
-    local applied_server applied_path
+    local applied_server applied_path applied_vol_server applied_vol_path
     applied_server=$(kube -n "$NFS_NAMESPACE" get deployment nfs-client-provisioner \
         -o jsonpath='{.spec.template.spec.containers[0].env[?(@.name=="NFS_SERVER")].value}' 2>/dev/null || true)
     applied_path=$(kube -n "$NFS_NAMESPACE" get deployment nfs-client-provisioner \
         -o jsonpath='{.spec.template.spec.containers[0].env[?(@.name=="NFS_PATH")].value}' 2>/dev/null || true)
+    applied_vol_server=$(kube -n "$NFS_NAMESPACE" get deployment nfs-client-provisioner \
+        -o jsonpath='{.spec.template.spec.volumes[0].nfs.server}' 2>/dev/null || true)
+    applied_vol_path=$(kube -n "$NFS_NAMESPACE" get deployment nfs-client-provisioner \
+        -o jsonpath='{.spec.template.spec.volumes[0].nfs.path}' 2>/dev/null || true)
     if [[ $applied_server != "$NFS_SERVER" || $applied_path != "$NFS_PATH" ]]; then
-        fail "the provisioner points at ${applied_server:-nothing}:${applied_path:-nothing} instead of $NFS_SERVER:$NFS_PATH"
+        fail "the provisioner env says ${applied_server:-nothing}:${applied_path:-nothing} instead of $NFS_SERVER:$NFS_PATH"
         return 1
     fi
-    echo "Provisioner points at $NFS_SERVER:$NFS_PATH"
+    if [[ $applied_vol_server != "$NFS_SERVER" || $applied_vol_path != "$NFS_PATH" ]]; then
+        fail "the mounted volume is ${applied_vol_server:-nothing}:${applied_vol_path:-nothing} instead of $NFS_SERVER:$NFS_PATH; kubelet mounts this, not the env vars"
+        return 1
+    fi
+    echo "Provisioner points at $NFS_SERVER:$NFS_PATH (env and volume)"
     kube patch storageclass "$NFS_CLASS" --type merge \
         -p '{"metadata":{"annotations":{"storageclass.kubernetes.io/is-default-class":"true"}}}' >/dev/null
     # Only one class can be the default.
