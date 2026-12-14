@@ -131,4 +131,14 @@ if [[ -s $CALLS ]]; then
 fi
 cases=$((cases + 1))
 
+# 9. every overlay that mounts world-data still declares its replica count: a
+# truncated kustomization deploys zero pods and reports success anyway.
+for overlay in dev test qa; do
+    if ! grep -A1 -E '^  - name: joke-app$' "$repo/k0s/overlays/$overlay/kustomization.yaml" | grep -Fq 'count: 2'; then
+        echo "overlay $overlay lost its replica count" >&2
+        exit 1
+    fi
+done
+cases=$((cases + 1))
+
 echo "$cases k0s world-data cases passed"

@@ -6,6 +6,7 @@ resources:
   - ../../base
 replicas:
   - name: joke-app
+    count: 2
 # /world-data is the shared volume: same mount in dev, test and qa, different underlying
 # PersistentVolume per environment. Production deliberately omits this patch, because a
 # writable volume its neighbours can reach is not something production should mount.
