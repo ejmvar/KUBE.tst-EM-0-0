@@ -28,6 +28,8 @@ case "$args" in
     *'get deployment nfs-client-provisioner'*'.volumes[0].nfs.server'*) printf '%s' "${STUB_VOLUME_SERVER:-10.101.176.79}" ;;
     *'get deployment nfs-client-provisioner'*'.volumes[0].nfs.path'*) printf '%s' "${STUB_VOLUME_PATH:-/}" ;;
     *'get pods'*'nfs-client-provisioner'*) printf '%s' "${STUB_NFS_PROVISIONER:-Running}" ;;
+    *'get pvc'*'storageClassName'*) printf '%s' "${STUB_PVC_CLASS:-managed-nfs-storage}" ;;
+    *'get pvc'*'accessModes'*) printf '%s' "${STUB_PVC_ACCESS:-ReadWriteMany}" ;;
     *'get pvc '*jsonpath=*) printf '%s' "${STUB_PVC:-Bound}" ;;
     *'cluster-info'*) printf 'Kubernetes control plane is running\n' ;;
     *'exec deployment/joke-app'*)
@@ -194,13 +196,25 @@ fi
 grep -Fq 'did not prove /env-data access' "$scratch/out"
 cases=$((cases + 1))
 
-# 8. check fails when the class is not the default one.
+# 8. check reports a class that is not the default, and still passes: the claim names
+# its own class, so the default only affects claims that do not.
 reset
-if STUB_CLASS_DEFAULT=false run check >"$scratch/out" 2>&1; then
-    echo 'check must fail when the class is not default' >&2
+STUB_CLASS_DEFAULT=false run check >"$scratch/out" 2>&1 || {
+    echo 'check must not fail only because no class is default' >&2
+    exit 1
+}
+grep -Fq 'storage class local-path: default=no' "$scratch/out"
+grep -Fq 'Storage check passed' "$scratch/out"
+cases=$((cases + 1))
+
+# 8b. check fails when the claim is not the ReadWriteMany one, because that is the
+# property the whole layout depends on.
+reset
+if STUB_PVC_CLASS=local-path STUB_PVC_ACCESS=ReadWriteOnce run check >"$scratch/out" 2>&1; then
+    echo 'check must fail when the claim is not NFS-backed ReadWriteMany' >&2
     exit 1
 fi
-grep -Fq 'is not default' "$scratch/out"
+grep -Fq 'expected managed-nfs-storage/ReadWriteMany' "$scratch/out"
 cases=$((cases + 1))
 
 # 9. teardown refuses without the explicit confirmation and deletes nothing.

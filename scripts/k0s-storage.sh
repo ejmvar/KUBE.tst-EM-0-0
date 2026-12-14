@@ -56,8 +56,16 @@ NFS_CLASS=${NFS_CLASS:-managed-nfs-storage}
 fail() { echo "$*" >&2; return 1; }
 
 class_default() {
-    kube get storageclass "$STORAGE_CLASS" \
+    kube get storageclass "${1:-$STORAGE_CLASS}" \
         -o jsonpath='{.metadata.annotations.storageclass\.kubernetes\.io/is-default-class}' 2>/dev/null || true
+}
+
+pvc_class() {
+    kube -n "$1" get pvc "$PVC_NAME" -o jsonpath='{.spec.storageClassName}' 2>/dev/null || true
+}
+
+pvc_access() {
+    kube -n "$1" get pvc "$PVC_NAME" -o jsonpath='{.spec.accessModes[0]}' 2>/dev/null || true
 }
 
 provisioner_state() {
@@ -119,19 +127,30 @@ cmd_install() {
 }
 
 cmd_check() {
-    local rc=0 env ns phase endpoint
-    if [[ $(class_default) == true ]]; then
-        echo "storage class $STORAGE_CLASS: default"
-    else
-        echo "storage class $STORAGE_CLASS is not default; run the install action" >&2
-        rc=1
-    fi
+    local rc=0 env ns phase endpoint class access
+    # Which class is default is reported, not judged: the app's claim names its class
+    # explicitly, so the default only matters for claims that do not.
+    for class in "$STORAGE_CLASS" "$NFS_CLASS"; do
+        if [[ $(class_default "$class") == true ]]; then
+            echo "storage class $class: default"
+        else
+            echo "storage class $class: default=no"
+        fi
+    done
 
     phase=$(provisioner_state)
     if [[ $phase == Running ]]; then
-        echo "provisioner: Running"
+        echo "local-path provisioner: Running"
     else
-        echo "provisioner: $phase" >&2
+        echo "local-path provisioner: $phase" >&2
+        rc=1
+    fi
+
+    phase=$(nfs_provisioner_state)
+    if [[ $phase == Running ]]; then
+        echo "nfs provisioner: Running"
+    else
+        echo "nfs provisioner: $phase" >&2
         rc=1
     fi
 
@@ -142,6 +161,13 @@ cmd_check() {
             echo "$ns/$PVC_NAME: Bound"
         else
             echo "$ns/$PVC_NAME: ${phase:-absent}" >&2
+            rc=1
+            continue
+        fi
+        class=$(pvc_class "$ns")
+        access=$(pvc_access "$ns")
+        if [[ $class != "$NFS_CLASS" || $access != ReadWriteMany ]]; then
+            echo "$ns/$PVC_NAME is $class/$access; expected $NFS_CLASS/ReadWriteMany, which is what lets every replica share it" >&2
             rc=1
             continue
         fi
