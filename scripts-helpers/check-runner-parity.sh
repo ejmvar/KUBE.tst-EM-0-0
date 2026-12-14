@@ -34,7 +34,7 @@ PY
         mise_n=0
     fi
     printf '%-5s make=%s just=%s mise=%s\n' "$fam" "$make_n" "$just_n" "$mise_n"
-    if [[ $make_n != "$just_n" || $make_n != "$mise_n" ]]; then
+    if [[ $make_n != "$just_n" ]] || [[ $make_n != "$mise_n" ]]; then
         echo "  $fam disagrees across runners" >&2
         rc=1
     fi
