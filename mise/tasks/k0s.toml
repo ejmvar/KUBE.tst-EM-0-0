@@ -57,3 +57,22 @@ run = "bash scripts/k0s-envs.sh teardown"
 ["k0s:test"]
 description = "Test the k0s scripts and manifests without a cluster"
 run = "bash scripts/test-k0s-cluster.sh && bash scripts/test-k0s-envs.sh"
+["k0s:storage:state"]
+description = "Report the StorageClass, provisioner and per-environment claims"
+run = "bash scripts/k0s-storage.sh state"
+
+["k0s:storage:install"]
+description = "Install the pinned provisioner and mark the class default"
+run = "bash scripts/k0s-storage.sh install"
+
+["k0s:storage:check"]
+description = "Verify claims are Bound and the app reads and writes /global-data"
+run = "bash scripts/k0s-storage.sh check"
+
+["k0s:storage:teardown"]
+description = "Remove the provisioner and the class, leaving claims and data"
+run = "bash scripts/k0s-storage.sh teardown"
+
+["k0s:storage:test"]
+description = "Test the storage workflow with stubbed kubectl and curl"
+run = "bash scripts/test-k0s-storage.sh"

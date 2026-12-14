@@ -395,3 +395,23 @@ vm-destroy:
 # Test the VM scripts without libvirt or a VM.
 vm-test:
     mise run vm:test
+
+# Report the StorageClass, provisioner and claims.
+k0s-storage-state:
+    mise run k0s:storage:state
+
+# Install the pinned provisioner and default class.
+k0s-storage-install:
+    mise run k0s:storage:install
+
+# Verify claims are Bound and /global-data is writable.
+k0s-storage-check:
+    mise run k0s:storage:check
+
+# Remove the provisioner and the class only.
+k0s-storage-teardown:
+    mise run k0s:storage:teardown
+
+# Test the storage workflow without a cluster.
+k0s-storage-test:
+    mise run k0s:storage:test

@@ -174,6 +174,16 @@ k0s-envs-teardown: # delete only the managed environment namespaces
 	mise run k0s:envs:teardown
 k0s-test: # test the k0s scripts and manifests without a cluster
 	mise run k0s:test
+k0s-storage-state: # report the StorageClass, provisioner and claims
+	mise run k0s:storage:state
+k0s-storage-install: # install the pinned provisioner and default class
+	mise run k0s:storage:install
+k0s-storage-check: # verify claims are Bound and /global-data is writable
+	mise run k0s:storage:check
+k0s-storage-teardown: # remove the provisioner and the class only
+	mise run k0s:storage:teardown
+k0s-storage-test: # test the storage workflow without a cluster
+	mise run k0s:storage:test
 
 # ==============================
 # boot recovery after a host reboot
