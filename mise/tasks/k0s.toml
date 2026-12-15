@@ -152,3 +152,11 @@ run = "bash scripts/rustfs.sh check"
 ["k0s:rustfs:explanation"]
 description = "Explain the RustFS workflow without touching the cluster"
 run = "bash scripts/rustfs-explanation.sh"
+
+["k0s:rustfs:keys"]
+description = "Create one bucket and one write-only key per environment"
+run = "bash scripts/rustfs.sh keys"
+
+["k0s:rustfs:verify"]
+description = "Prove each environment key is write-only and scoped to its bucket"
+run = "bash scripts/rustfs.sh verify"

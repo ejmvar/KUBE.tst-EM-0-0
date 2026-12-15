@@ -484,3 +484,10 @@ k0s-rustfs-check:
 # Explain the RustFS workflow, read-only.
 k0s-rustfs-explanation:
     mise run k0s:rustfs:explanation
+# Create the buckets and write-only keys per environment.
+k0s-rustfs-keys:
+    mise run k0s:rustfs:keys
+
+# Prove each environment key is write-only and scoped.
+k0s-rustfs-verify:
+    mise run k0s:rustfs:verify

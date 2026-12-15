@@ -275,3 +275,7 @@ k0s-rustfs-check: # verify RustFS is up and refusing anonymous access
 	mise run k0s:rustfs:check
 k0s-rustfs-explanation: # explain the RustFS workflow, read-only
 	mise run k0s:rustfs:explanation
+k0s-rustfs-keys: # create the buckets and write-only keys per environment
+	mise run k0s:rustfs:keys
+k0s-rustfs-verify: # prove each environment key is write-only and scoped
+	mise run k0s:rustfs:verify
