@@ -9,7 +9,7 @@ cd "$repo"
 
 usage() {
     cat >&2 <<'TEXT'
-Usage: bash scripts/rustfs.sh {state|install|keys|check|verify}
+Usage: bash scripts/rustfs.sh {state|install|keys|retention|check|verify}
 
   state     Report the RustFS pod, its services and the per-environment keys.
   install   Create the data directory with the runtime owner, generate the root
@@ -17,6 +17,9 @@ Usage: bash scripts/rustfs.sh {state|install|keys|check|verify}
             the pod to be Ready.
   keys      Create one bucket per environment, one write-only key per environment, and
             one supervisor key that can read every environment's bucket. Idempotent.
+  retention Apply a per-environment object expiry and read it back to prove it took.
+            Defaults: dev 3 days, test 7, qa 7, prod 30. Override with
+            RUSTFS_RETENTION_DEV, _TEST, _QA, _PROD.
   check     Verify the pod is Ready, the S3 API refuses anonymous access, the buckets
             and keys exist, and each environment's key is still write-only. Read-only.
   verify    Same enforcement check as part of check, printed on its own.
@@ -65,7 +68,7 @@ secret_value() {
 # The remote script is single-quoted on purpose: nothing in it is expanded here, so no
 # argument can be split, and the body travels as an environment value.
 admin_call() {
-    local method=$1 path=$2 body=${3:-}
+    local method=$1 path=$2 body=${3:-} ctype=${4:-application/json}
     local ak sk
     ak=$(secret_value "$RUSTFS_NAMESPACE" rustfs-root access-key)
     sk=$(secret_value "$RUSTFS_NAMESPACE" rustfs-root secret-key)
@@ -73,10 +76,10 @@ admin_call() {
         { fail "no root credentials; run the install action first"; return 1; }
 
     kube -n "$RUSTFS_NAMESPACE" exec deployment/rustfs -- \
-        env AK="$ak" SK="$sk" M="$method" P="$path" B="$body" sh -c '
+        env AK="$ak" SK="$sk" M="$method" P="$path" B="$body" CT="$ctype" sh -c '
             code=$(curl -s -o /tmp/admin.out -w "%{http_code}" \
                 --aws-sigv4 aws:amz:us-east-1:s3 --user "$AK:$SK" \
-                -X "$M" -H "Content-Type: application/json" \
+                -X "$M" -H "Content-Type: $CT" \
                 ${B:+--data-binary "$B"} "'"$RUSTFS_S3"'$P")
             printf "%s " "$code"
             head -c 300 /tmp/admin.out
@@ -247,6 +250,59 @@ cmd_keys() {
     echo "keys provisioned for: $RUSTFS_ENVIRONMENTS"
 }
 
+# retention_days is the expiry window for one environment. The defaults are a starting
+# point, not doctrine: the storage report's per-hour numbers are what should size them.
+retention_days() {
+    local env=$1 default var
+    case $env in
+        dev) default=3 ;;
+        prod) default=30 ;;
+        *) default=7 ;;
+    esac
+    var="RUSTFS_RETENTION_$(printf '%s' "$env" | tr '[:lower:]' '[:upper:]')"
+    printf '%s' "${!var:-$default}"
+}
+
+cmd_retention() {
+    local env bucket days ak sk applied rc=0
+    require_cluster || return 1
+    [[ $(rustfs_phase) == Running ]] ||
+        { fail "RustFS is not Running; run the install action first"; return 1; }
+    ak=$(secret_value "$RUSTFS_NAMESPACE" rustfs-root access-key)
+    sk=$(secret_value "$RUSTFS_NAMESPACE" rustfs-root secret-key)
+
+    for env in $RUSTFS_ENVIRONMENTS; do
+        bucket=$(bucket_for "$env")
+        days=$(retention_days "$env")
+        if [[ $(admin_status PUT "/$bucket?lifecycle" \
+            "<LifecycleConfiguration><Rule><ID>expire-${days}d</ID><Status>Enabled</Status><Filter><Prefix></Prefix></Filter><Expiration><Days>${days}</Days></Expiration></Rule></LifecycleConfiguration>" application/xml) != 200 ]]; then
+            echo "$bucket: could not apply a ${days}-day expiry" >&2
+            rc=1
+            continue
+        fi
+
+        # Read it back: a lifecycle rule that the server accepted but did not store would
+        # leave the export growing while the output claimed an expiry.
+        applied=$(kube -n "$RUSTFS_NAMESPACE" exec deployment/rustfs -- \
+            env AK="$ak" SK="$sk" B="$bucket" sh -c '
+                curl -s --aws-sigv4 aws:amz:us-east-1:s3 --user "$AK:$SK" \
+                    "http://127.0.0.1:9000/$B?lifecycle" | grep -o "<Days>[0-9]*" | head -1 | tr -cd "0-9"
+            ' 2>/dev/null || true)
+        if [[ $applied == "$days" ]]; then
+            echo "$bucket: objects expire after $days days"
+        else
+            echo "$bucket: asked for $days days, the server reports ${applied:-nothing}" >&2
+            rc=1
+        fi
+    done
+
+    if ((rc == 0)); then
+        echo "Retention applied. The storage report shows whether it is holding."
+        return 0
+    fi
+    fail "retention check failed; see the lines above."
+}
+
 # probe_as runs one S3 request as a specific credential and prints the status code.
 probe_as() {
     local ak=$1 sk=$2 method=$3 path=$4
@@ -340,6 +396,7 @@ case "$action" in
     state) cmd_state ;;
     install) cmd_install ;;
     keys) cmd_keys ;;
+    retention) cmd_retention ;;
     verify) cmd_verify ;;
     check) cmd_check ;;
     -h|--help) usage ;;

@@ -505,3 +505,6 @@ k0s-rustfs-report-explanation:
 # Test the storage report with a stubbed kubectl.
 k0s-rustfs-report-test:
     mise run k0s:rustfs:report:test
+# Apply the per-environment object expiry.
+k0s-rustfs-retention:
+    mise run k0s:rustfs:retention

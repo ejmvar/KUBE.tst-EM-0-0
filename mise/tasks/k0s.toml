@@ -176,3 +176,7 @@ run = "bash scripts/rustfs-report-explanation.sh"
 ["k0s:rustfs:report:test"]
 description = "Test the storage report with a stubbed kubectl"
 run = "bash scripts/test-rustfs-report.sh"
+
+["k0s:rustfs:retention"]
+description = "Apply the per-environment object expiry and read it back"
+run = "bash scripts/rustfs.sh retention"

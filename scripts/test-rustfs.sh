@@ -46,6 +46,12 @@ case "$args" in
                 case "$args" in
                     *'cross-'*) printf '%s' "${STUB_CROSS:-403}" ;;
                     *'M=POST'*) printf '200 ' ;;
+                    # A lifecycle PUT carries the document in LC=; remember the window so the
+                    # read-back can answer with what was actually applied.
+                    *'lifecycle'*)
+                        printf '200 '
+                        printf '%s' "$args" | grep -o '<Days>[0-9]*' | head -1 | tr -cd '0-9' >"$SCRATCH_DIR/days"
+                        ;;
                     *'M=GET'*'probe-'*) printf '%s' "${STUB_GET:-403}" ;;
                     *'probe-'*) printf '%s' "${STUB_WRITE:-200}" ;;
                     *'M=PUT'*'P=/em-'*) printf '%s ' "${STUB_CREATE:-200}" ;;
@@ -53,13 +59,38 @@ case "$args" in
                     *) printf '%s ' "${STUB_CREATE:-200}" ;;
                 esac
                 ;;
+            # The lifecycle read-back carries B= but no P=, and it runs a filter inside the
+            # pod. Execute it for real so the filter is exercised, with the fake curl acting
+            # as the server.
+            *'B=em-'*)
+                while (($#)) && [[ $1 != -- ]]; do shift; done
+                shift
+                exec "$@" ;;
             *) printf '%s' "${STUB_ANON:-403}" ;;
         esac
         ;;
 esac
 exit 0
 STUB
-chmod +x "$scratch/bin/kubectl"
+# The fake curl emulates the server for the two calls that run a real pipeline inside the
+# pod. Everything else is answered by the kubectl stub directly.
+cat >"$scratch/bin/curl" <<'STUB'
+#!/usr/bin/env bash
+args="$*"
+case "$args" in
+    *'?lifecycle'*)
+        if [[ $args == *'-X PUT'* ]]; then
+            printf '%s' "$args" | grep -o '<Days>[0-9]*' | head -1 | tr -cd '0-9' >"$SCRATCH_DIR/days"
+            printf '200'
+        else
+            applied=${STUB_LIFECYCLE_FORCE:-$(cat "$SCRATCH_DIR/days" 2>/dev/null)}
+            printf '<LifecycleConfiguration><Rule><Expiration><Days>%s</Days></Expiration></Rule></LifecycleConfiguration>' "$applied"
+        fi
+        ;;
+    *) printf '403' ;;
+esac
+STUB
+chmod +x "$scratch/bin/kubectl" "$scratch/bin/curl"
 export K0S_KUBECONFIG="$scratch/admin.conf"
 printf 'clusters: []\n' >"$K0S_KUBECONFIG"
 # The per-environment keys already exist for every case except the first, which is the
@@ -161,6 +192,26 @@ if [[ -s $CALLS ]]; then
     echo 'usage must not reach the cluster' >&2
     exit 1
 fi
+cases=$((cases + 1))
+
+# 11. retention applies one window per environment and reads each one back.
+if ! run retention >"$scratch/out" 2>&1; then
+    cat "$scratch/out" >&2
+    echo 'retention must apply the expiry and confirm it' >&2
+    exit 1
+fi
+grep -Fq 'em-dev: objects expire after 3 days' "$scratch/out"
+grep -Fq 'em-test: objects expire after 7 days' "$scratch/out"
+grep -Fq 'em-prod: objects expire after 30 days' "$scratch/out"
+cases=$((cases + 1))
+
+# 12. a rule the server accepted but did not store must fail: the export would keep
+# growing while the output claimed an expiry.
+if STUB_LIFECYCLE_FORCE=99 run retention >"$scratch/out" 2>&1; then
+    echo 'retention must fail when the read-back disagrees' >&2
+    exit 1
+fi
+grep -Fq 'asked for 3 days, the server reports 99' "$scratch/out"
 cases=$((cases + 1))
 
 echo "$cases rustfs cases passed"
