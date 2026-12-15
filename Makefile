@@ -267,3 +267,11 @@ k0s-world-data-explanation: # explain the world-data workflow, read-only
 	mise run k0s:world-data:explanation
 k0s-world-data-test: # test the world-data workflow with a stubbed kubectl
 	mise run k0s:world-data:test
+k0s-rustfs-state: # report the RustFS pod and services
+	mise run k0s:rustfs:state
+k0s-rustfs-install: # install RustFS and generate its root credentials
+	mise run k0s:rustfs:install
+k0s-rustfs-check: # verify RustFS is up and refusing anonymous access
+	mise run k0s:rustfs:check
+k0s-rustfs-explanation: # explain the RustFS workflow, read-only
+	mise run k0s:rustfs:explanation

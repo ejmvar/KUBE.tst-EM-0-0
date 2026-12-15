@@ -136,3 +136,19 @@ run = "bash scripts/k0s-world-data-explanation.sh"
 ["k0s:world-data:test"]
 description = "Test the world-data workflow with a stubbed kubectl"
 run = "bash scripts/test-k0s-world-data.sh"
+
+["k0s:rustfs:state"]
+description = "Report the RustFS pod and services"
+run = "bash scripts/rustfs.sh state"
+
+["k0s:rustfs:install"]
+description = "Install RustFS and generate its root credentials"
+run = "bash scripts/rustfs.sh install"
+
+["k0s:rustfs:check"]
+description = "Verify RustFS is up and refusing anonymous access"
+run = "bash scripts/rustfs.sh check"
+
+["k0s:rustfs:explanation"]
+description = "Explain the RustFS workflow without touching the cluster"
+run = "bash scripts/rustfs-explanation.sh"
