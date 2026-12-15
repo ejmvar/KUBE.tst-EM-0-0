@@ -282,6 +282,12 @@ cmd_verify() {
         local cross
         cross=$(probe_as "$ak" "$sk" PUT "/$other/cross-$$.txt")
 
+        # The writer key deliberately cannot delete, so the probe objects are removed with
+        # the root credential. Without this, every verify run leaves two small objects
+        # behind and the storage report slowly fills with them.
+        admin_status DELETE "/$bucket/probe-$$.txt" >/dev/null || true
+        admin_status DELETE "/$other/cross-$$.txt" >/dev/null || true
+
         if [[ $put == 200 && $get == 403 && $listing == 403 && $cross == 403 ]]; then
             echo "$env: write=$put read=$get list=$listing cross-bucket=$cross  write-only, scoped, enforced"
         else

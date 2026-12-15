@@ -281,3 +281,9 @@ k0s-rustfs-verify: # prove each environment key is write-only and scoped
 	mise run k0s:rustfs:verify
 k0s-rustfs-test: # test the RustFS workflow with a stubbed kubectl
 	mise run k0s:rustfs:test
+k0s-rustfs-report: # report bytes stored and fill rate per environment
+	mise run k0s:rustfs:report
+k0s-rustfs-report-explanation: # explain the storage report, read-only
+	mise run k0s:rustfs:report:explanation
+k0s-rustfs-report-test: # test the storage report with a stubbed kubectl
+	mise run k0s:rustfs:report:test

@@ -52,6 +52,9 @@ Three details are load-bearing:
 | Prove enforcement | `mise run k0s:rustfs:verify` | `make k0s-rustfs-verify` | `just k0s-rustfs-verify` |
 | Explain it | `mise run k0s:rustfs:explanation` | `make k0s-rustfs-explanation` | `just k0s-rustfs-explanation` |
 | Test it | `mise run k0s:rustfs:test` | `make k0s-rustfs-test` | `just k0s-rustfs-test` |
+| Storage report | `mise run k0s:rustfs:report` | `make k0s-rustfs-report` | `just k0s-rustfs-report` |
+| Explain the report | `mise run k0s:rustfs:report:explanation` | `make k0s-rustfs-report-explanation` | `just k0s-rustfs-report-explanation` |
+| Test the report | `mise run k0s:rustfs:report:test` | `make k0s-rustfs-report-test` | `just k0s-rustfs-report-test` |
 
 ## Step 1: install
 
@@ -148,13 +151,40 @@ That is the whole requirement: an environment can write, and cannot read back or
 discover what is there. A user with no policy attached answered `403` to all three, so
 the store fails closed.
 
+## Capacity and growth
+
+`make k0s-rustfs-report` answers the question that matters before any retention rule can be
+written: how much is stored and how fast it grows.
+
+```
+environment  objects       used    last-1h   last-24h    last-7d per-hour-24h
+dev             1        5 B        5 B        5 B        5 B        0 B
+...
+total stored: 20 B
+shared export: 10 GiB used, 27 GiB free of 37 GiB
+shared export is 27% full; every environment shares this capacity
+```
+
+The growth columns come from the objects' own `LastModified` timestamps, so the report needs
+no history and no previous run: an ISO-8601 timestamp is ordered text, so comparing prefixes
+is a valid interval test and one `awk` pass produces all three windows.
+
+The last line is the one to keep in view. The export is a single filesystem: at 100% every
+environment fails at once, including the ones that were behaving. That is why retention is
+not cosmetic here.
+
 ## Roadmap
 
-Done: the admin plane, the buckets, the keys and the per-environment enforcement. Still
-to do, in order:
+Done: the admin plane, the buckets, the keys, the per-environment enforcement and the
+capacity report. Still open, each with its own planning page:
 
-1. **TLS for the workstation** (below).
-2. **Retention**, so a busy environment cannot fill the export.
+1. **TLS for the workstation** — `TODO/tailscale-tls-for-object-storage.md`. The NodePort is
+   plain HTTP; Tailscale would encrypt the transport and supply a name, and would not change
+   the key model.
+2. **Retention rules** — nothing expires today. A lifecycle rule per bucket is the fix; the
+   report above is what should decide the window.
+3. **CI for the permission model** — `TODO/act-permission-verification.md`. A verifier that
+   runs under `nektos/act`, plus a negative test that proves the verifier can fail.
 4. **TLS for the workstation**, which is the one thing the NodePort cannot give:
    - an Ingress controller plus `cert-manager` issuing from a lab CA, with a name such as
      `s3.lab.internal` and a real certificate, or

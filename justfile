@@ -494,3 +494,14 @@ k0s-rustfs-verify:
 # Test the RustFS workflow with a stubbed kubectl.
 k0s-rustfs-test:
     mise run k0s:rustfs:test
+# Report bytes stored and fill rate per environment.
+k0s-rustfs-report:
+    mise run k0s:rustfs:report
+
+# Explain the storage report, read-only.
+k0s-rustfs-report-explanation:
+    mise run k0s:rustfs:report:explanation
+
+# Test the storage report with a stubbed kubectl.
+k0s-rustfs-report-test:
+    mise run k0s:rustfs:report:test

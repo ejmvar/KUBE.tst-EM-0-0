@@ -164,3 +164,15 @@ run = "bash scripts/rustfs.sh verify"
 ["k0s:rustfs:test"]
 description = "Test the RustFS workflow with a stubbed kubectl"
 run = "bash scripts/test-rustfs.sh"
+
+["k0s:rustfs:report"]
+description = "Report bytes stored and fill rate per environment"
+run = "bash scripts/rustfs-report.sh"
+
+["k0s:rustfs:report:explanation"]
+description = "Explain the storage report without touching the cluster"
+run = "bash scripts/rustfs-report-explanation.sh"
+
+["k0s:rustfs:report:test"]
+description = "Test the storage report with a stubbed kubectl"
+run = "bash scripts/test-rustfs-report.sh"
