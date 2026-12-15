@@ -491,3 +491,6 @@ k0s-rustfs-keys:
 # Prove each environment key is write-only and scoped.
 k0s-rustfs-verify:
     mise run k0s:rustfs:verify
+# Test the RustFS workflow with a stubbed kubectl.
+k0s-rustfs-test:
+    mise run k0s:rustfs:test

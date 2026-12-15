@@ -279,3 +279,5 @@ k0s-rustfs-keys: # create the buckets and write-only keys per environment
 	mise run k0s:rustfs:keys
 k0s-rustfs-verify: # prove each environment key is write-only and scoped
 	mise run k0s:rustfs:verify
+k0s-rustfs-test: # test the RustFS workflow with a stubbed kubectl
+	mise run k0s:rustfs:test

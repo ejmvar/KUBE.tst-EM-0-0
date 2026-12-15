@@ -48,7 +48,10 @@ Three details are load-bearing:
 | Report it | `mise run k0s:rustfs:state` | `make k0s-rustfs-state` | `just k0s-rustfs-state` |
 | Install it | `mise run k0s:rustfs:install` | `make k0s-rustfs-install` | `just k0s-rustfs-install` |
 | Verify it | `mise run k0s:rustfs:check` | `make k0s-rustfs-check` | `just k0s-rustfs-check` |
+| Create the keys | `mise run k0s:rustfs:keys` | `make k0s-rustfs-keys` | `just k0s-rustfs-keys` |
+| Prove enforcement | `mise run k0s:rustfs:verify` | `make k0s-rustfs-verify` | `just k0s-rustfs-verify` |
 | Explain it | `mise run k0s:rustfs:explanation` | `make k0s-rustfs-explanation` | `just k0s-rustfs-explanation` |
+| Test it | `mise run k0s:rustfs:test` | `make k0s-rustfs-test` | `just k0s-rustfs-test` |
 
 ## Step 1: install
 
@@ -147,13 +150,11 @@ the store fails closed.
 
 ## Roadmap
 
-Done above: the admin plane is proven. Still to do, in order:
+Done: the admin plane, the buckets, the keys and the per-environment enforcement. Still
+to do, in order:
 
-1. **Create the buckets, keys and policies** for the four environments plus the
-   supervisor, and store each key in the environment's namespace as a Secret.
-2. **Prove enforcement per environment**, not with a probe user: a `PUT` succeeds, a
-   `GET` of the same object returns `403`, and a `PUT` into another environment's bucket
-   returns `403`.
+1. **TLS for the workstation** (below).
+2. **Retention**, so a busy environment cannot fill the export.
 4. **TLS for the workstation**, which is the one thing the NodePort cannot give:
    - an Ingress controller plus `cert-manager` issuing from a lab CA, with a name such as
      `s3.lab.internal` and a real certificate, or
@@ -178,3 +179,5 @@ Live run on the guest cluster, 2026-12-14:
 | admin plane | `list-users` 200, `add-user` 200, `add-canned-policy` 200, `attach` 200 |
 | enforcement | writer user: `put=200 get=403 list=403`; a user with no policy: `403` on all three |
 | cleanup | probe user, policy and bucket removed; `list-users` back to `{}` |
+| `keys` | one bucket per environment, one key per environment, one supervisor key |
+| `verify` | `dev`, `test`, `qa`, `prod` each `write=200 read=403 list=403 cross-bucket=403  write-only, scoped, enforced` |

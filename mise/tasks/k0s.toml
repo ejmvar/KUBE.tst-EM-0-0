@@ -160,3 +160,7 @@ run = "bash scripts/rustfs.sh keys"
 ["k0s:rustfs:verify"]
 description = "Prove each environment key is write-only and scoped to its bucket"
 run = "bash scripts/rustfs.sh verify"
+
+["k0s:rustfs:test"]
+description = "Test the RustFS workflow with a stubbed kubectl"
+run = "bash scripts/test-rustfs.sh"
