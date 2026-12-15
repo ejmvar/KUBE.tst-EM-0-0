@@ -52,6 +52,7 @@ Three details are load-bearing:
 | Prove enforcement | `mise run k0s:rustfs:verify` | `make k0s-rustfs-verify` | `just k0s-rustfs-verify` |
 | Explain it | `mise run k0s:rustfs:explanation` | `make k0s-rustfs-explanation` | `just k0s-rustfs-explanation` |
 | Test it | `mise run k0s:rustfs:test` | `make k0s-rustfs-test` | `just k0s-rustfs-test` |
+| Apply retention | `mise run k0s:rustfs:retention` | `make k0s-rustfs-retention` | `just k0s-rustfs-retention` |
 | Storage report | `mise run k0s:rustfs:report` | `make k0s-rustfs-report` | `just k0s-rustfs-report` |
 | Explain the report | `mise run k0s:rustfs:report:explanation` | `make k0s-rustfs-report-explanation` | `just k0s-rustfs-report-explanation` |
 | Test the report | `mise run k0s:rustfs:report:test` | `make k0s-rustfs-report-test` | `just k0s-rustfs-report-test` |
@@ -173,6 +174,31 @@ The last line is the one to keep in view. The export is a single filesystem: at 
 environment fails at once, including the ones that were behaving. That is why retention is
 not cosmetic here.
 
+## Retention
+
+`make k0s-rustfs-retention` applies an S3 lifecycle rule per bucket and **reads it back**: a
+rule the server accepted but did not store would leave the export growing while the output
+claimed an expiry.
+
+| Environment | Default window | Override |
+| --- | --- | --- |
+| `dev` | 3 days | `RUSTFS_RETENTION_DEV` |
+| `test` | 7 days | `RUSTFS_RETENTION_TEST` |
+| `qa` | 7 days | `RUSTFS_RETENTION_QA` |
+| `prod` | 30 days | `RUSTFS_RETENTION_PROD` |
+
+The defaults are a starting point, not doctrine: the report's `per-hour-24h` column is what
+should size them. A window shorter than the growth rate means data disappears before anyone
+reads it; a window longer than the export can hold means the export fills anyway.
+
+```
+em-dev: objects expire after 3 days
+em-test: objects expire after 7 days
+em-qa: objects expire after 7 days
+em-prod: objects expire after 30 days
+Retention applied. The storage report shows whether it is holding.
+```
+
 ## Roadmap
 
 Done: the admin plane, the buckets, the keys, the per-environment enforcement and the
@@ -211,3 +237,4 @@ Live run on the guest cluster, 2026-12-14:
 | cleanup | probe user, policy and bucket removed; `list-users` back to `{}` |
 | `keys` | one bucket per environment, one key per environment, one supervisor key |
 | `verify` | `dev`, `test`, `qa`, `prod` each `write=200 read=403 list=403 cross-bucket=403  write-only, scoped, enforced` |
+| `retention` | `em-dev` 3 days, `em-test` 7, `em-qa` 7, `em-prod` 30, each read back from the server |
