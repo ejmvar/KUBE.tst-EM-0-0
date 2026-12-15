@@ -104,20 +104,56 @@ bucket instead of a prefix that a typo can widen.
 The writer key deliberately lacks `s3:ListBucket`. An environment that cannot list
 cannot discover what its neighbours wrote even if a path leaks into a log line.
 
+## The admin plane: proven, and not MinIO's
+
+RustFS documents MinIO **data-format** compatibility, which says nothing about the
+administration API — and it does not reuse it. The paths are `/rustfs/admin/v3/...`, not
+`/minio/admin/v3/...`, so a MinIO client calling the MinIO paths would have failed at the
+first step and the key model would have stalled there.
+
+A MinIO client is not needed either. `curl` signs SigV4 natively and ships inside the
+RustFS image, so provisioning needs no second image, no download, and nothing installed
+on any workstation:
+
+```bash
+curl --aws-sigv4 aws:amz:us-east-1:s3 --user "$AK:$SK" ...
+```
+
+The contract below is what answered 200 on a live server, tried in this order:
+
+| Step | Call | Body |
+| --- | --- | --- |
+| create user | `PUT /rustfs/admin/v3/add-user?accessKey=<ak>` | `{"secretKey":"<sk>","status":"enabled"}` |
+| create policy | `PUT /rustfs/admin/v3/add-canned-policy?name=<name>` | the policy document |
+| attach policy | `POST /rustfs/admin/v3/idp/builtin/policy/attach` | `{"policies":["<name>"],"user":"<ak>"}` |
+| list users | `GET /rustfs/admin/v3/list-users` | — |
+| remove user | `DELETE /rustfs/admin/v3/remove-user?accessKey=<ak>` | — |
+
+Three shapes that look right and are not: `add-user` takes JSON, never the raw secret;
+`attach` is `POST` (a `PUT` falls through to the S3 handler and answers
+`501 NotImplemented`); and `attach` reads `policies`/`user`, not
+`policyName`/`userOrGroup`.
+
+**Enforcement, observed.** With a user holding a policy of `s3:PutObject` on one bucket
+and nothing else:
+
+```
+put=200   get=403   list=403
+```
+
+That is the whole requirement: an environment can write, and cannot read back or
+discover what is there. A user with no policy attached answered `403` to all three, so
+the store fails closed.
+
 ## Roadmap
 
-Not done, in the order that makes sense:
+Done above: the admin plane is proven. Still to do, in order:
 
-1. **Prove the admin plane.** RustFS documents MinIO *data-format* compatibility; that
-   does not promise MinIO's IAM admin API. Creating users and policies needs
-   `mc admin user add` to work, or the model changes to S3 bucket policies with one key
-   per environment. This is a five-minute probe with a throwaway pod, and it decides
-   everything below it.
-2. **Create the buckets, keys and policies** for the four environments plus the
+1. **Create the buckets, keys and policies** for the four environments plus the
    supervisor, and store each key in the environment's namespace as a Secret.
-3. **Prove enforcement, not configuration.** With an environment's writer key: a `PUT`
-   must succeed, a `GET` of the same object must return `403`, and a `PUT` into another
-   environment's bucket must return `403`. Anything less is a manifest with an opinion.
+2. **Prove enforcement per environment**, not with a probe user: a `PUT` succeeds, a
+   `GET` of the same object returns `403`, and a `PUT` into another environment's bucket
+   returns `403`.
 4. **TLS for the workstation**, which is the one thing the NodePort cannot give:
    - an Ingress controller plus `cert-manager` issuing from a lab CA, with a name such as
      `s3.lab.internal` and a real certificate, or
@@ -139,3 +175,6 @@ Live run on the guest cluster, 2026-12-14:
 | `install` | `prepared /exports/rustfs owned by 10001:10001`, `generated root credentials in secret rustfs-root`, `applied RustFS in rustfs`, `RustFS pod is Ready` |
 | `check` | `pod: Running`, `S3 API: answering and refusing anonymous requests (403)`, `RustFS check passed.` |
 | reachability | `curl http://127.0.0.1:30900/` on the guest answers `403` |
+| admin plane | `list-users` 200, `add-user` 200, `add-canned-policy` 200, `attach` 200 |
+| enforcement | writer user: `put=200 get=403 list=403`; a user with no policy: `403` on all three |
+| cleanup | probe user, policy and bucket removed; `list-users` back to `{}` |
