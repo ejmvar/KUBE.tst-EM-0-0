@@ -156,9 +156,38 @@ different need, and that need is not "a developer testing directly".
 
 | Item | Cost |
 | --- | --- |
-| Setup | act binary, an active `podman.socket`, `DOCKER_HOST`, a 500 MB runner image, `--network host` |
+| Setup | act binary, an active `podman.socket`, `DOCKER_HOST`, a 500 MB runner image |
 | Secrets | one env file outside the repository |
-| Failure modes | socket not running, first-run image prompt without a TTY, image pull, and a missing `--network host` that looks like a permissions failure |
+| Failure modes | socket not running, first-run image prompt without a TTY, image pull, and a container-only network that cannot reach a tailnet-only endpoint |
+
+### Where act's config lives, and why it is yours to edit
+
+act reads a user config from `$XDG_CONFIG_HOME/act/actrc`, falling back to `~/.config/act/actrc`
+when `XDG_CONFIG_HOME` is unset, and a project config from `./.actrc`.
+
+This explains a confusing message from an earlier run: act reported a path under a tool-specific
+prefix, not `~/.config`, because `XDG_CONFIG_HOME` was set to that prefix in that shell. Same file
+name, different base directory.
+
+Minimal content for this lab:
+
+```
+-P ubuntu-latest=catthehacker/ubuntu:act-latest
+--container-architecture linux/amd64
+```
+
+It is the user's file because it changes how every project's act runs behave: which image is the
+runner, which architecture, and where the artifact server binds. A tool that rewrote it would
+change behaviour for repositories it was not asked about.
+
+A project `./.actrc` is the better place for anything repository-specific. act applies flags that
+reach host resources from it only when `--trust-project-actrc` is passed on the command line, so a
+cloned repository cannot change how your host is used without you saying so.
+
+On `--network`: in act 0.2.99 the flag already defaults to `host`, so passing it is redundant
+rather than mandatory. It is kept explicit so the requirement is visible in the command instead of
+being an inherited default nobody notices. What matters is that a container-only network cannot
+reach a tailnet-only endpoint, and that failure looks exactly like a permissions failure.
 
 ### Do both?
 
