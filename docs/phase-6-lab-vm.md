@@ -198,8 +198,21 @@ touches nothing else.
 
 ## If something fails
 
-- `Permission denied` from virsh: the session lacks the `libvirt` group; log out
-  and back in.
+- `Permission denied` from virsh: the session lacks the `libvirt` group. Logging out and
+  back in fixes it, but you do not have to: run the command through the group instead, which
+  applies to that one command in the current terminal.
+
+  ```bash
+  sg libvirt -c 'bash scripts/vm-provision.sh state'
+  sg libvirt -c 'virsh -c qemu:///system list --all'
+  ```
+
+  `sg` re-runs the command with `libvirt` as the effective group, so it needs no new login.
+  Two limits worth knowing: it only helps if the account is **already** a member (`id -nG`
+  lists it), and it needs permission to change groups. A shell that cannot change groups
+  answers `setgroups: Operation not permitted`, and then the only way is a real login session
+  — which is also why an agent or sandboxed shell may be unable to read libvirt state at all
+  while the operator's terminal can.
 - A VM already named `lab-k0s`: `make vm-destroy` first; create refuses to
   redefine an existing domain.
 - `no guest lease`: cloud-init is still running, or the network is inactive.
