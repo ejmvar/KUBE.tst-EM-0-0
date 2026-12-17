@@ -9,12 +9,14 @@ cd "$repo"
 
 usage() {
     cat >&2 <<'TEXT'
-Usage: bash scripts/rustfs.sh {state|install|keys|retention|check|verify}
+Usage: bash scripts/rustfs.sh {state|install|serve|keys|retention|check|verify}
 
   state     Report the RustFS pod, its services and the per-environment keys.
   install   Create the data directory with the runtime owner, generate the root
             credentials if they do not exist, apply the pinned manifest, and wait for
             the pod to be Ready.
+  serve     Point Tailscale Serve at the S3 ClusterIP so the workstation reaches it over
+            HTTPS with the tailnet certificate. Run this on the node, once.
   keys      Create one bucket per environment, one write-only key per environment, and
             one supervisor key that can read every environment's bucket. Idempotent.
   retention Apply a per-environment object expiry and read it back to prove it took.
@@ -30,7 +32,8 @@ TEXT
 
 RUSTFS_NAMESPACE=${RUSTFS_NAMESPACE:-rustfs}
 RUSTFS_MANIFEST=${RUSTFS_MANIFEST:-$repo/k0s/object-storage/rustfs.yaml}
-RUSTFS_NODE_PORT=${RUSTFS_NODE_PORT:-30900}
+# No NodePort: the S3 API is reachable only through Tailscale Serve.
+RUSTFS_TAILNET_HOST=${RUSTFS_TAILNET_HOST:-lab-k0s.tailf9cefb.ts.net}
 RUSTFS_S3=http://127.0.0.1:9000
 # The container runs as this identity; the data directory must belong to it before the
 # pod starts, because fsGroup does nothing on an NFS volume.
@@ -213,7 +216,8 @@ cmd_install() {
         if kube -n "$RUSTFS_NAMESPACE" wait --for=condition=Ready pod -l app=rustfs \
             --timeout=10s >/dev/null 2>&1; then
             echo "RustFS pod is Ready"
-            echo "S3: http://<node>:${RUSTFS_NODE_PORT}  console: http://<node>:30901"
+            echo "S3: https://$RUSTFS_TAILNET_HOST  (Tailscale Serve, tailnet only)"
+            echo "expose it once: sudo tailscale serve --bg --https=443 http://127.0.0.1:9000"
             echo "next: make k0s-rustfs-keys"
             return 0
         fi
@@ -224,6 +228,25 @@ cmd_install() {
     kube -n "$RUSTFS_NAMESPACE" describe pod -l app=rustfs 2>/dev/null |
         sed -n '/Events:/,$p' | tail -8 >&2 || true
     fail "RustFS did not become Ready within ${RUSTFS_WAIT}s"
+}
+
+# cmd_serve is the workstation's way in, and the reason no NodePort exists. Serve
+# terminates TLS with the tailnet certificate; the store keeps answering plain HTTP on the
+# ClusterIP, which is not reachable from outside the node.
+cmd_serve() {
+    local ip
+    require_cluster || return 1
+    command -v tailscale >/dev/null 2>&1 ||
+        { fail "tailscale is not installed on this node; install it first"; return 1; }
+    ip=$(kube -n "$RUSTFS_NAMESPACE" get service rustfs \
+        -o jsonpath='{.spec.clusterIP}' 2>/dev/null || true)
+    [[ -n $ip ]] ||
+        { fail "no rustfs Service in $RUSTFS_NAMESPACE; run the install action first"; return 1; }
+
+    sudo -n tailscale serve --bg --https=443 "http://$ip:9000" >/dev/null 2>&1 ||
+        { fail "tailscale serve failed; is this node enrolled in the tailnet?"; return 1; }
+    echo "serving https://$RUSTFS_TAILNET_HOST -> http://$ip:9000 (tailnet only)"
+    echo "verify from the workstation: curl -s -o /dev/null -w '%{http_code}' https://$RUSTFS_TAILNET_HOST/"
 }
 
 cmd_keys() {
@@ -395,6 +418,7 @@ action=${1:-}
 case "$action" in
     state) cmd_state ;;
     install) cmd_install ;;
+    serve) cmd_serve ;;
     keys) cmd_keys ;;
     retention) cmd_retention ;;
     verify) cmd_verify ;;

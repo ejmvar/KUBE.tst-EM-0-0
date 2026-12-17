@@ -180,3 +180,7 @@ run = "bash scripts/test-rustfs-report.sh"
 ["k0s:rustfs:retention"]
 description = "Apply the per-environment object expiry and read it back"
 run = "bash scripts/rustfs.sh retention"
+
+["k0s:rustfs:serve"]
+description = "Expose the object store over Tailscale TLS"
+run = "bash scripts/rustfs.sh serve"

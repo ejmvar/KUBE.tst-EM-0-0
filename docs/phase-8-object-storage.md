@@ -26,8 +26,9 @@ boundary, and this page should not pretend otherwise.
 | Namespace | `rustfs` |
 | Volume | static `PersistentVolume rustfs-data` over the NFS export, path `/rustfs`, 5Gi |
 | Runtime identity | `10001:10001`, non-root |
-| S3 API | `http://rustfs.rustfs.svc.cluster.local:9000` (in cluster), `:30900` NodePort (workstation) |
-| Console | `:9001` in cluster, `:30901` NodePort |
+| S3 API | `http://rustfs.rustfs.svc.cluster.local:9000` in cluster; `https://lab-k0s.<tailnet>.ts.net` from the workstation |
+| Console | `:9001` in cluster only |
+| Workstation path | Tailscale Serve, TLS terminated with the tailnet certificate. **No NodePort** |
 
 Three details are load-bearing:
 
@@ -91,7 +92,7 @@ it is open. No answer at all means nothing is listening, which is a different pr
 | --- | --- | --- |
 | Pods in `em-dev` … `em-prod` | `http://rustfs.rustfs.svc.cluster.local:9000` | per-environment Secret, mounted as env |
 | Supervisor (reads everything) | the same endpoint | `rustfs-supervisor-key` |
-| Workstation | `http://<guest ip>:30900` | whichever key the task needs |
+| Workstation | `https://lab-k0s.tailf9cefb.ts.net` | whichever key the task needs |
 
 Cluster DNS resolves inside pods. That is worth saying because the NFS volume fails for
 the opposite reason: `kubelet` mounts on the node, outside cluster DNS, which is why
@@ -174,6 +175,34 @@ The last line is the one to keep in view. The export is a single filesystem: at 
 environment fails at once, including the ones that were behaving. That is why retention is
 not cosmetic here.
 
+## TLS and how the workstation reaches it
+
+The NodePort is gone. The guest is enrolled in the tailnet as `lab-k0s`, and
+`make k0s-rustfs-serve` points Tailscale Serve at the S3 ClusterIP:
+
+```
+https://lab-k0s.tailf9cefb.ts.net (tailnet only)
+|-- / proxy http://10.98.57.190:9000
+```
+
+Serve terminates TLS with a real certificate for that name; the store keeps answering plain
+HTTP on the ClusterIP, which nothing outside the node can reach. Verified from the
+workstation: an anonymous request answers `403` with `ssl_verify_result=0`, so no `-k` is
+needed, and a signed request with the supervisor key answers `200`.
+
+Two details that cost a failed attempt each:
+
+- **Serve must point at the ClusterIP, not the removed NodePort.** After deleting the
+  NodePort the proxy still forwarded to `127.0.0.1:30900` and answered `502`.
+- **The first HTTPS attempt fails while the certificate is being fetched.** Serve gets the
+  certificate lazily, so the first request sees a temporary one and a client that verifies
+  fails with `tls=1`. Retry, and it verifies.
+
+The accepted cost is real: reaching the store now depends on tailnet membership. A fresh
+clone needs the guest enrolled and the workstation in the tailnet, and a CI runner will need
+its own auth key. That trade was made deliberately to remove an unencrypted path; keeping the
+NodePort alongside would have made the tunnel decorative.
+
 ## Retention
 
 `make k0s-rustfs-retention` applies an S3 lifecycle rule per bucket and **reads it back**: a
@@ -238,3 +267,6 @@ Live run on the guest cluster, 2026-12-14:
 | `keys` | one bucket per environment, one key per environment, one supervisor key |
 | `verify` | `dev`, `test`, `qa`, `prod` each `write=200 read=403 list=403 cross-bucket=403  write-only, scoped, enforced` |
 | `retention` | `em-dev` 3 days, `em-test` 7, `em-qa` 7, `em-prod` 30, each read back from the server |
+| `serve` | `serving https://lab-k0s.tailf9cefb.ts.net -> http://10.98.57.190:9000 (tailnet only)` |
+| TLS from the workstation | anonymous `403` with `ssl_verify_result=0`; signed list with the supervisor key `200`; missing object `404` |
+| plain NodePort | refused (`curl http://lab-k0s:30900/` → `000`), as intended |

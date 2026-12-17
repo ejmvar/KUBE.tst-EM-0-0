@@ -508,3 +508,6 @@ k0s-rustfs-report-test:
 # Apply the per-environment object expiry.
 k0s-rustfs-retention:
     mise run k0s:rustfs:retention
+# Expose the object store over Tailscale TLS.
+k0s-rustfs-serve:
+    mise run k0s:rustfs:serve

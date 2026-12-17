@@ -1,7 +1,15 @@
 # TLS access to the object store from the workstation
 
-**Status: planned, not implemented.** This page exists so the decision is written down
-before anyone wires a certificate, and so the current gap is not mistaken for a feature.
+**Status: implemented for the workstation path; the CI runner piece is still planned.** The
+trade-off below was accepted: reaching the store now depends on tailnet membership, and a
+fresh clone needs the guest enrolled and the workstation in the tailnet.
+
+What is done: the guest is enrolled as `lab-k0s`, Tailscale Serve terminates TLS on 443 with
+a real certificate, the NodePort is gone, and `make k0s-rustfs-serve` makes the exposure
+reproducible instead of a hand-typed command.
+
+What is not: the runner. `act-runner-key` exists but is unused; the CI container will need to
+join the tailnet before it can verify permissions, which is the next planning page's problem.
 
 ## The gap
 
