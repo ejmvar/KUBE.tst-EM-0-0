@@ -89,46 +89,100 @@ jobs:
 - Who owns the verifier image, and where is it built from? It must not become a second
   implementation of the policy that can drift from the first.
 
-## Status update: workflow written, verifier proven, act blocked by the runtime here
+## Status: act runs, both jobs proven
 
-`scripts/rustfs-verify-remote.sh` and `.github/workflows/rustfs-permissions.yml` exist. The
-verifier was run against the live endpoint and holds:
+Both jobs ran under `nektos/act` on the workstation against the live tailnet endpoint.
+
+`verify`:
 
 ```
-ok   write into its own bucket: 200
-ok   read its own object: 403
-ok   list its own bucket: 403
-ok   write into em-qa: 403
-Permission model holds for dev.
+|   ok   write into its own bucket: 200
+|   ok   read its own object: 403
+|   ok   list its own bucket: 403
+|   ok   write into em-qa: 403
+| ✅  Success - Main verify dev is write-only and scoped
+| 🏁  Job succeeded
 ```
 
-`act` itself could not be exercised from this environment, and the reason is the container
-runtime, not the workflow:
+`negative` (the test of the test), with the dev policy temporarily loosened to readwrite:
 
-- `podman run` works (`podman run --rm alpine:3 echo` succeeds);
-- `podman system service` **segfaults** when started from a non-session shell, so there is no
-  Docker-compatible API socket for act to use;
-- `/run/user/1000/podman` does not exist, because the user socket is only created by
-  `podman.socket` inside a real login session.
-
-In a normal terminal on the workstation the socket exists, and the run is:
-
-```bash
-systemctl --user enable --now podman.socket
-export DOCKER_HOST="unix:///run/user/1000/podman/podman.sock"
-act -j verify --network host \
-    -P ubuntu-latest=catthehacker/ubuntu:act-latest \
-    --secret-file .secrets/rustfs.env
+```
+|   ok   write into its own bucket: 200
+|   FAIL read its own object: expected 403, got 200
+|   FAIL list its own bucket: expected 403, got 200
+| ✅  Success - Main restore the write-only policy
+| 🏁  Job succeeded
 ```
 
-Two things that will bite on the first run, both already hit here:
+The verifier failed exactly where it had to, the policy was restored by the `if: always()`
+step, and a re-run of the verifier afterwards passed again — which is what proves the restore
+actually happened rather than being attempted.
 
-- **act asks which default image to use on first launch**, and that prompt needs a TTY. Pass
-  `-P ubuntu-latest=<image>` to skip it; the answer is normally stored in `actrc`, which is a
-  human-owned config file and should be edited by a person, not by a tool.
-- **`--network host` is required**, because the endpoint is tailnet-only. Without it the job
-  fails to connect and looks like a permissions failure, which is the worst possible false
-  signal for this workflow.
+The first run also found a defect in the workflow: the negative job did not pass the cleanup
+credential, so the loosened key could not delete its probe and left one object behind. Fixed,
+and the leftover removed.
 
-Still to do: the negative job has never run, so the claim "the verifier can fail" remains a
-design argument until it does.
+### Why act looked broken before, and what it really was
+
+`podman system service` segfaults when started from a shell with no session bus, and podman is
+in rootless mode, so there is no always-running daemon: the socket exists only while
+`podman.socket` is active. The real cause was simpler and my diagnosis was incomplete:
+`XDG_RUNTIME_DIR` was unset in that shell, so podman looked in the wrong place, and
+`systemctl --user` could not reach the bus at all. With the socket started from a login session
+and `DOCKER_HOST` pointing at it, act worked on the first try.
+
+`TEST-DOCKER-PODMAN_not-always-running.sh` is the right diagnostic: it restarts
+`podman.socket`, prints its status, and probes the socket with
+`curl --unix-socket ... http://d/_ping`. A `_ping` that prints `OK` is the precondition for
+act, and it is worth running before blaming the workflow.
+
+## Alternative considered: a Kubernetes Job instead of act
+
+The question was whether a Job gives something act does not. The short answer: it covers a
+different need, and that need is not "a developer testing directly".
+
+### Cost of the Job
+
+| Item | Cost |
+| --- | --- |
+| Manifest | ~60 lines: Job, container, `envFrom` the environment's key secret, `backoffLimit: 0`, `ttlSecondsAfterFinished` |
+| Image | the verifier uses bash arrays, so `curlimages/curl` is not enough; either build and pin a small image (bash + curl) or rewrite the verifier in POSIX sh |
+| Credentials | the writer key lives in `em-<env>`, the cleanup key is the root key in `rustfs`: a Job cannot mount a Secret across namespaces, so either one Job per environment namespace plus a copy of the cleanup key, or one Job in `rustfs` with every key copied there. This is the real complication, not the YAML |
+| Runners | Make, Just and mise entries plus an explanation script, per the repository protocol |
+| Results | `kubectl logs` and a Job condition; no pass/fail UI, and a failed Job must be deleted before it can run again |
+| Failure modes | image pull, secret mounting, TTL expiry deleting the evidence, a second Job colliding on the same probe path |
+
+### Cost of act (as it stands)
+
+| Item | Cost |
+| --- | --- |
+| Setup | act binary, an active `podman.socket`, `DOCKER_HOST`, a 500 MB runner image, `--network host` |
+| Secrets | one env file outside the repository |
+| Failure modes | socket not running, first-run image prompt without a TTY, image pull, and a missing `--network host` that looks like a permissions failure |
+
+### Do both?
+
+No, and the reason is that the two wrappers do not add distinct coverage — they add distinct
+*entry points* for the same check. The coverage comes from the verifier script, which is already
+one artifact. Each extra wrapper adds a way to run it, a way to misconfigure it, and a place
+where the "how" can drift from the "what".
+
+What each entry point is actually for:
+
+- **A developer testing directly** already has the shortest path: `bash
+  scripts/rustfs-verify-remote.sh dev` with four environment variables. No Job is needed, and a
+  Job would be slower and harder to read than that.
+- **Automated, CI-shaped** runs are what act provides, and the negative job exists there.
+- **Unattended, in-cluster** runs are the only thing a Job adds: verifying the permission model
+  from inside the cluster on a schedule, or from a CI system that has neither the tailnet nor
+  kubectl. That is a real need, and it is not the current one.
+
+### Recommendation
+
+Keep the script as the single source of truth, keep act as the only wrapper, and add a Job only
+when something must run it without a workstation. If that happens, the Job must call the same
+script inside a pinned image — never a second implementation of the four rules.
+
+One cheap improvement worth more than a Job: make the verifier loop over every environment
+instead of taking one argument, so a single run covers dev, test, qa and prod and a partial pass
+is impossible.

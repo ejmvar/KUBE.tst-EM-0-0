@@ -61,6 +61,10 @@ jobs:
           RUSTFS_ENDPOINT: ${{ secrets.RUSTFS_ENDPOINT }}
           RUSTFS_WRITER_AK: ${{ secrets.RUSTFS_WRITER_AK }}
           RUSTFS_WRITER_SK: ${{ secrets.RUSTFS_WRITER_SK }}
+          # Without these the loosened key cannot delete its own probe, and the object
+          # stays behind: the first run of this job proved it.
+          RUSTFS_CLEANUP_AK: ${{ secrets.RUSTFS_CLEANUP_AK }}
+          RUSTFS_CLEANUP_SK: ${{ secrets.RUSTFS_CLEANUP_SK }}
         run: bash scripts/rustfs-verify-remote.sh dev
 
       - name: restore the write-only policy
