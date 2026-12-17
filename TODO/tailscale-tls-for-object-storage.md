@@ -83,3 +83,9 @@ Two costs to accept deliberately:
 - Is a tailnet acceptable for a repository whose whole point is that a fresh clone runs the
   same way? If not, the Ingress route is the honest choice and Tailscale stays a personal
   convenience.
+
+## Recording
+
+The full reasoning — what TLS actually requires, the five options compared, what removal would
+simplify and complicate, and the triggers to revisit — is in
+`docs/TLS-Tailscale-services-dependency.md`.

@@ -270,3 +270,9 @@ Live run on the guest cluster, 2026-12-14:
 | `serve` | `serving https://lab-k0s.tailf9cefb.ts.net -> http://10.98.57.190:9000 (tailnet only)` |
 | TLS from the workstation | anonymous `403` with `ssl_verify_result=0`; signed list with the supervisor key `200`; missing object `404` |
 | plain NodePort | refused (`curl http://lab-k0s:30900/` → `000`), as intended |
+
+**Why Tailscale and not an ingress:** the reasoning, the alternatives and the conditions that
+would reverse the decision are in
+[docs/TLS-Tailscale-services-dependency.md](TLS-Tailscale-services-dependency.md). The short
+version: TLS itself needs no VPN, but Tailscale is the only option here that supplies a
+certificate clients already trust *and* removes the plain port in one move.
