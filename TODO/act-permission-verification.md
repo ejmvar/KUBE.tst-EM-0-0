@@ -88,3 +88,47 @@ jobs:
   state on a shared lab.
 - Who owns the verifier image, and where is it built from? It must not become a second
   implementation of the policy that can drift from the first.
+
+## Status update: workflow written, verifier proven, act blocked by the runtime here
+
+`scripts/rustfs-verify-remote.sh` and `.github/workflows/rustfs-permissions.yml` exist. The
+verifier was run against the live endpoint and holds:
+
+```
+ok   write into its own bucket: 200
+ok   read its own object: 403
+ok   list its own bucket: 403
+ok   write into em-qa: 403
+Permission model holds for dev.
+```
+
+`act` itself could not be exercised from this environment, and the reason is the container
+runtime, not the workflow:
+
+- `podman run` works (`podman run --rm alpine:3 echo` succeeds);
+- `podman system service` **segfaults** when started from a non-session shell, so there is no
+  Docker-compatible API socket for act to use;
+- `/run/user/1000/podman` does not exist, because the user socket is only created by
+  `podman.socket` inside a real login session.
+
+In a normal terminal on the workstation the socket exists, and the run is:
+
+```bash
+systemctl --user enable --now podman.socket
+export DOCKER_HOST="unix:///run/user/1000/podman/podman.sock"
+act -j verify --network host \
+    -P ubuntu-latest=catthehacker/ubuntu:act-latest \
+    --secret-file .secrets/rustfs.env
+```
+
+Two things that will bite on the first run, both already hit here:
+
+- **act asks which default image to use on first launch**, and that prompt needs a TTY. Pass
+  `-P ubuntu-latest=<image>` to skip it; the answer is normally stored in `actrc`, which is a
+  human-owned config file and should be edited by a person, not by a tool.
+- **`--network host` is required**, because the endpoint is tailnet-only. Without it the job
+  fails to connect and looks like a permissions failure, which is the worst possible false
+  signal for this workflow.
+
+Still to do: the negative job has never run, so the claim "the verifier can fail" remains a
+design argument until it does.
