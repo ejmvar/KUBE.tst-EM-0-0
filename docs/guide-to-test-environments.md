@@ -206,7 +206,21 @@ Expected: a row per environment with bytes used and the last hour/day/week, plus
 `shared export: X used, Y free of Z` and a percentage. The percentage is the number that decides
 whether retention is doing its job.
 
-## 6. TLS from the workstation
+## 6. The backend suite
+
+The one component whose tests need a real environment, because they run Python, not a cluster:
+
+```bash
+make backend-test-local      # cd backend && uv run --group dev pytest tests/test_app_local.py -q
+```
+
+Expected: `3 passed in 0.10s`. `uv` can come from mise, which is how this workstation has it.
+
+This is separate from the cluster checks on purpose: the three tests cover the app's local mode,
+and their result says nothing about whether the deployed pods work. Both matter, and neither
+substitutes for the other.
+
+## 7. TLS from the workstation
 
 ```bash
 curl -s -o /dev/null -w '%{http_code} %{ssl_verify_result}\n' https://lab-k0s.tailf9cefb.ts.net/
@@ -215,7 +229,7 @@ curl -s -o /dev/null -w '%{http_code} %{ssl_verify_result}\n' https://lab-k0s.ta
 Expected: `403 0`. The `403` is the store refusing an anonymous request; the `0` is a verified
 certificate. `403 1` means the certificate is not trusted; `000` means nothing answered.
 
-## 7. After a reboot, in this order
+## 8. After a reboot, in this order
 
 ```bash
 # workstation
