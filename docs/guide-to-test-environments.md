@@ -25,6 +25,41 @@ VM_HOST=192.168.122.81 bash scripts-helpers/guest-run.sh <command...>
 That helper exists because a non-interactive SSH command gets neither `~/.local/bin` nor the mise
 shims. It is the difference between "the cluster is broken" and "the tool is not on `PATH`".
 
+## Prerequisites on the workstation
+
+Running the checks from the workstation needs three things that the guest already has, and the
+first failure is almost always one of them missing:
+
+```bash
+# 1. a kubeconfig whose server points at the guest, not at localhost
+VM_HOST=192.168.122.81 make k0s-kubeconfig
+
+# 2. tell the workflow where it is
+export K0S_KUBECONFIG=~/.kube/em-k0s.conf
+
+# 3. kubectl on PATH, which in this repository means through mise
+mise exec -- kubectl get nodes
+```
+
+With those, `make k0s-rustfs-verify-all` works from the workstation and defaults the endpoint to
+`https://lab-k0s.tailf9cefb.ts.net`. Without them it stops on the first one it finds missing and
+names it, instead of failing per environment with a message that looks like a missing key.
+
+The kubeconfig matters more than it looks: the guest's own admin kubeconfig points at
+`localhost`, so copying it to the workstation produces a file that cannot work. That is what
+`k0s-kubeconfig` rewrites, and why it verifies the result before telling you it is done.
+
+## `k0s` and `k0sctl` are different tools
+
+`k0sctl` in `mise ls` is a cluster lifecycle tool: it creates and upgrades clusters. It cannot
+tell you whether **this** node's controller is healthy, which is what `k0s status` answers, and
+it is not what the runbooks call.
+
+`k0s` itself is not installed system-wide and does not come from mise: it is downloaded into the
+checkout at `~/em-lab/.k0s/bin/k0s`, pinned by version and SHA256, because the lab must run the
+same binary an operator can reinstall. That is why `sudo -n k0s status` fails on a healthy
+cluster, and why the next section exists.
+
 ## The `PATH` trap, once and for all
 
 `k0s` is **not** installed system-wide. It lives inside the checkout, at

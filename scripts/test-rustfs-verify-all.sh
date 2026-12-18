@@ -79,17 +79,22 @@ fi
 grep -Fq 'qa: no write-only key in em-qa; run the keys action' "$scratch/out"
 cases=$((cases + 1))
 
-# 4. usage without an endpoint prints the guide and touches nothing.
-: >"$CALLS"
-if bash "$repo/scripts/rustfs-verify-all-envs.sh" >"$scratch/out" 2>&1; then
-    echo 'the script must refuse without an endpoint' >&2
+# 4. no kubectl is named as the cause, not reported as a missing key per environment.
+if env PATH=/usr/bin:/bin bash "$repo/scripts/rustfs-verify-all-envs.sh" >"$scratch/out" 2>&1; then
+    echo 'the script must refuse when kubectl is absent' >&2
     exit 1
 fi
-grep -Fq 'Usage: RUSTFS_ENDPOINT=' "$scratch/out"
-if [[ -s $CALLS ]]; then
-    echo 'usage must not reach the cluster' >&2
+grep -Fq 'kubectl is not on PATH' "$scratch/out"
+cases=$((cases + 1))
+
+# 5. the endpoint defaults to the lab's tailnet name, so the runner does not fail for a reason
+# nobody can see from its message.
+if ! RUSTFS_ENDPOINT= bash "$repo/scripts/rustfs-verify-all-envs.sh" >"$scratch/out" 2>&1; then
+    cat "$scratch/out" >&2
+    echo 'the run must work with the default endpoint' >&2
     exit 1
 fi
+grep -Fq 'endpoint: https://lab-k0s.tailf9cefb.ts.net' "$scratch/out"
 cases=$((cases + 1))
 
 echo "$cases rustfs verify-all cases passed"
