@@ -259,7 +259,10 @@ The console is deliberately not published. Two ways to reach it:
 
 TEXT
     echo "forwarding svc/rustfs $port:$port; press Ctrl-C to close it" >&2
-    exec kube -n "$RUSTFS_NAMESPACE" port-forward svc/rustfs "$port:$port"
+    # exec, with the binary rather than the kube() helper: a shell function cannot be exec'd,
+    # and exec here means Ctrl-C reaches kubectl instead of leaving an orphan tunnel.
+    exec kubectl --kubeconfig "$K0S_KUBECONFIG" -n "$RUSTFS_NAMESPACE" \
+        port-forward svc/rustfs "$port:$port"
 }
 
 # cmd_serve is the workstation's way in, and the reason no NodePort exists. Serve

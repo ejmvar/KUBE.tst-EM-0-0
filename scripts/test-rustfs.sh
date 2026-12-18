@@ -214,4 +214,16 @@ fi
 grep -Fq 'asked for 3 days, the server reports 99' "$scratch/out"
 cases=$((cases + 1))
 
+# 13. console explains both ways in and opens a port-forward, which is the recommended one.
+if ! run console >"$scratch/out" 2>&1; then
+    cat "$scratch/out" >&2
+    echo 'console must explain how to reach it and open the tunnel' >&2
+    exit 1
+fi
+grep -Fq 'The console is deliberately not published' "$scratch/out"
+grep -Fq 'http://127.0.0.1:9001' "$scratch/out"
+grep -Fq 'tailscale serve' "$scratch/out"
+grep -Fq 'port-forward svc/rustfs' "$CALLS"
+cases=$((cases + 1))
+
 echo "$cases rustfs cases passed"
