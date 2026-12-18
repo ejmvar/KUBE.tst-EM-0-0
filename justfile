@@ -511,3 +511,10 @@ k0s-rustfs-retention:
 # Expose the object store over Tailscale TLS.
 k0s-rustfs-serve:
     mise run k0s:rustfs:serve
+# Open the RustFS console through a local port-forward.
+k0s-rustfs-console:
+    mise run k0s:rustfs:console
+
+# Verify every environment's permission model in one run.
+k0s-rustfs-verify-all:
+    mise run k0s:rustfs:verify-all

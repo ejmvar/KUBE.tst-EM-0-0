@@ -9,7 +9,7 @@ cd "$repo"
 
 usage() {
     cat >&2 <<'TEXT'
-Usage: bash scripts/rustfs.sh {state|install|serve|keys|retention|check|verify}
+Usage: bash scripts/rustfs.sh {state|install|serve|keys|retention|check|verify|console}
 
   state     Report the RustFS pod, its services and the per-environment keys.
   install   Create the data directory with the runtime owner, generate the root
@@ -25,6 +25,8 @@ Usage: bash scripts/rustfs.sh {state|install|serve|keys|retention|check|verify}
   check     Verify the pod is Ready, the S3 API refuses anonymous access, the buckets
             and keys exist, and each environment's key is still write-only. Read-only.
   verify    Same enforcement check as part of check, printed on its own.
+  console   Open the RustFS console through a local port-forward. It is not exposed on
+            the tailnet on purpose: the console has administrative rights.
 
 Environments come from RUSTFS_ENVIRONMENTS, default "dev test qa prod".
 TEXT
@@ -230,6 +232,36 @@ cmd_install() {
     fail "RustFS did not become Ready within ${RUSTFS_WAIT}s"
 }
 
+# cmd_console opens the console through a port-forward instead of serving it.
+#
+# The console can create users, change policies and delete buckets. Publishing it would put an
+# administrative interface on the same name as the S3 API, behind the same identity, and would
+# need its own decision about who may reach it. A port-forward is enough for the occasional
+# operator task and leaves no permanent surface: it exists while the command runs and dies with
+# it.
+cmd_console() {
+    local port=${RUSTFS_CONSOLE_PORT:-9001}
+    require_cluster || return 1
+
+    cat >&2 <<TEXT
+The console is deliberately not published. Two ways to reach it:
+
+  port-forward (recommended)
+      this command does it; the tunnel lives only while it runs
+      then open http://127.0.0.1:$port
+      sign in with the credentials in secret rustfs-root:
+        kubectl -n $RUSTFS_NAMESPACE get secret rustfs-root -o jsonpath='{.data.access-key}' | base64 -d
+        kubectl -n $RUSTFS_NAMESPACE get secret rustfs-root -o jsonpath='{.data.secret-key}' | base64 -d
+
+  tailscale serve (only if you accept an admin UI on the tailnet)
+      sudo tailscale serve --bg --https=9443 http://127.0.0.1:$port
+      and then decide who may reach it, because the tailnet has no per-service ACL by default
+
+TEXT
+    echo "forwarding svc/rustfs $port:$port; press Ctrl-C to close it" >&2
+    exec kube -n "$RUSTFS_NAMESPACE" port-forward svc/rustfs "$port:$port"
+}
+
 # cmd_serve is the workstation's way in, and the reason no NodePort exists. Serve
 # terminates TLS with the tailnet certificate; the store keeps answering plain HTTP on the
 # ClusterIP, which is not reachable from outside the node.
@@ -419,6 +451,7 @@ case "$action" in
     state) cmd_state ;;
     install) cmd_install ;;
     serve) cmd_serve ;;
+    console) cmd_console ;;
     keys) cmd_keys ;;
     retention) cmd_retention ;;
     verify) cmd_verify ;;

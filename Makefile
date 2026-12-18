@@ -291,3 +291,7 @@ k0s-rustfs-retention: # apply the per-environment object expiry
 	mise run k0s:rustfs:retention
 k0s-rustfs-serve: # expose the object store over Tailscale TLS
 	mise run k0s:rustfs:serve
+k0s-rustfs-console: # open the RustFS console through a local port-forward
+	mise run k0s:rustfs:console
+k0s-rustfs-verify-all: # verify every environment's permission model in one run
+	mise run k0s:rustfs:verify-all
