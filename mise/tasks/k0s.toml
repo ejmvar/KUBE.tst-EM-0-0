@@ -68,3 +68,127 @@ run = "bash scripts/k0s-status-remote-explanation.sh"
 ["k0s:status:remote:test"]
 description = "Test the remote status script with a stubbed ssh"
 run = "bash scripts/test-k0s-status-remote.sh"
+
+["k0s:storage:state"]
+description = "Report the StorageClass, provisioner and per-environment claims"
+run = "bash scripts/k0s-storage.sh state"
+
+["k0s:storage:install"]
+description = "Install the pinned provisioner and mark the class default"
+run = "bash scripts/k0s-storage.sh install"
+
+["k0s:storage:check"]
+description = "Verify claims are Bound and the app reads and writes /global-data"
+run = "bash scripts/k0s-storage.sh check"
+
+["k0s:storage:teardown"]
+description = "Remove the provisioner and the class, leaving claims and data"
+run = "bash scripts/k0s-storage.sh teardown"
+
+["k0s:storage:test"]
+description = "Test the storage workflow with stubbed kubectl and curl"
+run = "bash scripts/test-k0s-storage.sh"
+
+["k0s:kubeconfig"]
+description = "Write a workstation kubeconfig whose server points at the guest"
+run = "bash scripts/k0s-kubeconfig.sh"
+
+["k0s:kubeconfig:test"]
+description = "Test the kubeconfig helper with a stubbed ssh"
+run = "bash scripts/test-k0s-kubeconfig.sh"
+
+["k0s:storage:install-nfs"]
+description = "Start the in-cluster NFS server and provisioner for ReadWriteMany"
+run = "bash scripts/k0s-storage.sh install-nfs"
+
+["k0s:storage:check-nfs"]
+description = "Verify the NFS server, provisioner and default class read-only"
+run = "bash scripts/k0s-storage.sh check-nfs"
+
+["k0s:rwx-proof"]
+description = "Prove two replicas of one environment share env-data"
+run = "bash scripts/k0s-rwx-proof.sh"
+
+["k0s:rwx-proof:explanation"]
+description = "Explain the RWX proof without touching the cluster"
+run = "bash scripts/k0s-rwx-proof-explanation.sh"
+
+["k0s:rwx-proof:test"]
+description = "Test the RWX proof with a stubbed kubectl"
+run = "bash scripts/test-k0s-rwx-proof.sh"
+
+["k0s:world-data:state"]
+description = "Report the world-data volumes and claims"
+run = "bash scripts/k0s-world-data.sh state"
+
+["k0s:world-data:install"]
+description = "Create one world-data volume per usable environment"
+run = "bash scripts/k0s-world-data.sh install"
+
+["k0s:world-data:check"]
+description = "Verify world-data is bound and isolated per environment"
+run = "bash scripts/k0s-world-data.sh check"
+
+["k0s:world-data:explanation"]
+description = "Explain the world-data workflow without touching the cluster"
+run = "bash scripts/k0s-world-data-explanation.sh"
+
+["k0s:world-data:test"]
+description = "Test the world-data workflow with a stubbed kubectl"
+run = "bash scripts/test-k0s-world-data.sh"
+
+["k0s:rustfs:state"]
+description = "Report the RustFS pod and services"
+run = "bash scripts/rustfs.sh state"
+
+["k0s:rustfs:install"]
+description = "Install RustFS and generate its root credentials"
+run = "bash scripts/rustfs.sh install"
+
+["k0s:rustfs:check"]
+description = "Verify RustFS is up and refusing anonymous access"
+run = "bash scripts/rustfs.sh check"
+
+["k0s:rustfs:explanation"]
+description = "Explain the RustFS workflow without touching the cluster"
+run = "bash scripts/rustfs-explanation.sh"
+
+["k0s:rustfs:keys"]
+description = "Create one bucket and one write-only key per environment"
+run = "bash scripts/rustfs.sh keys"
+
+["k0s:rustfs:verify"]
+description = "Prove each environment key is write-only and scoped to its bucket"
+run = "bash scripts/rustfs.sh verify"
+
+["k0s:rustfs:test"]
+description = "Test the RustFS workflow with a stubbed kubectl"
+run = "bash scripts/test-rustfs.sh"
+
+["k0s:rustfs:report"]
+description = "Report bytes stored and fill rate per environment"
+run = "bash scripts/rustfs-report.sh"
+
+["k0s:rustfs:report:explanation"]
+description = "Explain the storage report without touching the cluster"
+run = "bash scripts/rustfs-report-explanation.sh"
+
+["k0s:rustfs:report:test"]
+description = "Test the storage report with a stubbed kubectl"
+run = "bash scripts/test-rustfs-report.sh"
+
+["k0s:rustfs:retention"]
+description = "Apply the per-environment object expiry and read it back"
+run = "bash scripts/rustfs.sh retention"
+
+["k0s:rustfs:serve"]
+description = "Expose the object store over Tailscale TLS"
+run = "bash scripts/rustfs.sh serve"
+
+["k0s:rustfs:console"]
+description = "Open the RustFS console through a local port-forward"
+run = "bash scripts/rustfs.sh console"
+
+["k0s:rustfs:verify-all"]
+description = "Verify every environment's permission model in one run"
+run = "bash scripts/rustfs-verify-all-envs.sh"

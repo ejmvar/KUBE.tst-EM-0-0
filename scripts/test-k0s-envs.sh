@@ -209,21 +209,21 @@ if bash "$repo/scripts/k0s-envs.sh" unexpected >"$scratch/output" 2>&1; then
     echo 'Expected an unknown action to fail' >&2
     exit 1
 fi
-assert_output $'Usage: bash scripts/k0s-envs.sh {build|deploy|check|teardown}\n\n  build     Build the app image if needed and import it into the k0s containerd.\n  deploy    Create or reuse the environment namespaces and roll out two pods in each.\n  check     Verify two Ready pods per environment and answer each Service over cluster DNS.\n  teardown  Delete only the namespaces this workflow labelled as managed.\n\nEnvironments are read from K0S_ENVIRONMENTS (default: dev test qa prod).'
+assert_output $'Usage: bash scripts/k0s-envs.sh {build|deploy|check|request|teardown}\n\n  build     Build the app image if needed and import it into the k0s containerd.\n  deploy    Create or reuse the environment namespaces and roll out two pods in each.\n  check     Verify two Ready pods per environment and answer each Service over cluster DNS.\n  request <env> <path>  Fetch one path from an environment Service over cluster DNS.\n  teardown  Delete only the namespaces this workflow labelled as managed.\n\nEnvironments are read from K0S_ENVIRONMENTS (default: dev test qa prod).'
 test ! -s "$CALLS"
 cases=$((cases + 1))
 
 # 2. Build an absent image, save it, import it, and confirm it is visible in containerd.
 reset_state
 fake_kubeconfig
-export STUB_IMAGES=localhost/joke-app:0.1.1
+export STUB_IMAGES=localhost/joke-app:0.1.2
 bash "$repo/scripts/k0s-envs.sh" build >"$scratch/output" 2>&1
-assert_output $'Building localhost/joke-app:0.1.1 with podman\nImage imported into the k0s containerd: localhost/joke-app:0.1.1'
+assert_output $'Building localhost/joke-app:0.1.2 with podman\nImage imported into the k0s containerd: localhost/joke-app:0.1.2'
 assert_calls <<EOF
 kubectl --kubeconfig $K0S_KUBECONFIG cluster-info
-podman image inspect localhost/joke-app:0.1.1
-podman build -t localhost/joke-app:0.1.1 $repo/backend/src/backend
-podman save --format docker-archive -o $K0S_IMAGE_TAR localhost/joke-app:0.1.1
+podman image inspect localhost/joke-app:0.1.2
+podman build -t localhost/joke-app:0.1.2 $repo/backend/src/backend
+podman save --format docker-archive -o $K0S_IMAGE_TAR localhost/joke-app:0.1.2
 sudo $K0S_BIN ctr images import $K0S_IMAGE_TAR
 k0s ctr images import $K0S_IMAGE_TAR
 sudo $K0S_BIN ctr images ls -q
@@ -236,12 +236,12 @@ reset_state
 fake_kubeconfig
 export STUB_IMAGES=
 expect_failure 'is not in the k0s containerd' build
-assert_output $'Building localhost/joke-app:0.1.1 with podman\nImage localhost/joke-app:0.1.1 is not in the k0s containerd after the import.'
+assert_output $'Building localhost/joke-app:0.1.2 with podman\nImage localhost/joke-app:0.1.2 is not in the k0s containerd after the import.'
 assert_calls <<EOF
 kubectl --kubeconfig $K0S_KUBECONFIG cluster-info
-podman image inspect localhost/joke-app:0.1.1
-podman build -t localhost/joke-app:0.1.1 $repo/backend/src/backend
-podman save --format docker-archive -o $K0S_IMAGE_TAR localhost/joke-app:0.1.1
+podman image inspect localhost/joke-app:0.1.2
+podman build -t localhost/joke-app:0.1.2 $repo/backend/src/backend
+podman save --format docker-archive -o $K0S_IMAGE_TAR localhost/joke-app:0.1.2
 sudo $K0S_BIN ctr images import $K0S_IMAGE_TAR
 k0s ctr images import $K0S_IMAGE_TAR
 sudo $K0S_BIN ctr images ls -q
@@ -252,13 +252,13 @@ cases=$((cases + 1))
 # 4. An existing image skips build but is still saved and imported.
 reset_state
 fake_kubeconfig
-export STUB_IMAGE_PRESENT=yes STUB_IMAGES=localhost/joke-app:0.1.1
+export STUB_IMAGE_PRESENT=yes STUB_IMAGES=localhost/joke-app:0.1.2
 bash "$repo/scripts/k0s-envs.sh" build >"$scratch/output" 2>&1
-assert_output $'Image localhost/joke-app:0.1.1 already exists in podman\nImage imported into the k0s containerd: localhost/joke-app:0.1.1'
+assert_output $'Image localhost/joke-app:0.1.2 already exists in podman\nImage imported into the k0s containerd: localhost/joke-app:0.1.2'
 assert_calls <<EOF
 kubectl --kubeconfig $K0S_KUBECONFIG cluster-info
-podman image inspect localhost/joke-app:0.1.1
-podman save --format docker-archive -o $K0S_IMAGE_TAR localhost/joke-app:0.1.1
+podman image inspect localhost/joke-app:0.1.2
+podman save --format docker-archive -o $K0S_IMAGE_TAR localhost/joke-app:0.1.2
 sudo $K0S_BIN ctr images import $K0S_IMAGE_TAR
 k0s ctr images import $K0S_IMAGE_TAR
 sudo $K0S_BIN ctr images ls -q
@@ -435,6 +435,14 @@ assert_output 'No reachable k0s cluster; no environment namespaces to remove.'
 assert_calls <<EOF
 kubectl --kubeconfig $K0S_KUBECONFIG cluster-info
 EOF
+cases=$((cases + 1))
+
+# A missing kubectl is reported as such, not as an unreachable API.
+if PATH=/usr/bin:/bin bash "$repo/scripts/k0s-envs.sh" request dev /health >"$scratch/missing" 2>&1; then
+    echo 'request must fail when kubectl is missing' >&2
+    exit 1
+fi
+grep -Fq 'kubectl is not on PATH' "$scratch/missing"
 cases=$((cases + 1))
 
 echo "$cases k0s envs cases passed"

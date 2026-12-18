@@ -376,7 +376,7 @@ cases=$((cases + 1))
 reset_state
 bash "$repo/scripts/k0s-cluster.sh" install-tools >/dev/null
 : >"$CALLS"
-STUB_IMAGES=localhost/joke-app:0.1.1 K0S_ENVIRONMENTS='' \
+STUB_IMAGES=localhost/joke-app:0.1.2 K0S_ENVIRONMENTS='' \
     bash "$repo/scripts/k0s-cluster.sh" verify >"$scratch/output"
 grep -Fq 'From-zero verification passed' "$scratch/output"
 grep -Fq "sudo $K0S_BIN install controller --enable-worker --no-taints" "$CALLS"

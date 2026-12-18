@@ -64,6 +64,10 @@ cluster_reachable() {
 }
 
 require_cluster() {
+    if ! command -v kubectl >/dev/null 2>&1; then
+        echo "kubectl is not on PATH; run this through mise (mise run k0s:...) or add it to PATH." >&2
+        return 1
+    fi
     if [[ ! -f $K0S_KUBECONFIG ]]; then
         echo "No k0s kubeconfig at $K0S_KUBECONFIG. Run k0s:cluster:up first." >&2
         return 1

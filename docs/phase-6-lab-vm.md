@@ -198,8 +198,21 @@ touches nothing else.
 
 ## If something fails
 
-- `Permission denied` from virsh: the session lacks the `libvirt` group; log out
-  and back in.
+- `Permission denied` from virsh: the session lacks the `libvirt` group. Logging out and
+  back in fixes it, but you do not have to: run the command through the group instead, which
+  applies to that one command in the current terminal.
+
+  ```bash
+  sg libvirt -c 'bash scripts/vm-provision.sh state'
+  sg libvirt -c 'virsh -c qemu:///system list --all'
+  ```
+
+  `sg` re-runs the command with `libvirt` as the effective group, so it needs no new login.
+  Two limits worth knowing: it only helps if the account is **already** a member (`id -nG`
+  lists it), and it needs permission to change groups. A shell that cannot change groups
+  answers `setgroups: Operation not permitted`, and then the only way is a real login session
+  — which is also why an agent or sandboxed shell may be unable to read libvirt state at all
+  while the operator's terminal can.
 - A VM already named `lab-k0s`: `make vm-destroy` first; create refuses to
   redefine an existing domain.
 - `no guest lease`: cloud-init is still running, or the network is inactive.
@@ -239,3 +252,25 @@ touches nothing else.
   `Ready`, and the four environment namespaces `Active`. `mise run k0s:envs:check`
   passed in all four with 2/2 Ready pods. That evidence lives in the
   [Phase 4 runbook](phase-4-k0s-cluster-environments.md).
+
+## Autostart verified after a host reboot (2026-12-17)
+
+The claim "the VM starts when the host boots" was asserted but never observed. It is now
+observed, with the host rebooted and nothing started by hand:
+
+| Check | Result |
+| --- | --- |
+| `bash scripts/vm-provision.sh autostart` | `autostart enabled for lab-k0s; it starts when the host boots` |
+| `bash scripts/vm-provision.sh state` | `vm (lab-k0s): running`, `guest ip: 192.168.122.81` |
+| guest `uptime` | `up 3:08`, matching the reboot: the guest came up with the host, not after a manual start |
+| `kubectl get nodes` in the guest | `lab-k0s  Ready  control-plane  v1.37.3+k0s` |
+| `k0s:storage:check` | passed in all four environments |
+| `k0s:world-data:check` | marker visible only in `/exports/world/dev` |
+| `k0s:rwx-proof` | a file written by one replica read by another |
+| `k0s:rustfs:check` | enforcement held for dev, test, qa and prod |
+| `https://lab-k0s.<tailnet>.ts.net` from the workstation | `403` with `ssl_verify_result=0`; a signed list with the supervisor key `200` |
+
+That last row is the one worth keeping: Tailscale Serve is configured with `--bg`, so it is part
+of the node's persistent state and came back by itself, including the certificate for the name.
+Nothing in this stack needs a human after a reboot, which is exactly what the earlier phase
+promised and could not prove.

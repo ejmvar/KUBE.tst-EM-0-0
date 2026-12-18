@@ -321,9 +321,6 @@ k0s-test:
     mise run k0s:test
 
 # Explain Phase 2 without running it.
-kind-phase2-explanation:
-    @bash scripts/kind-phase2-explanation.sh
-
 # Explain the post-reboot review and autostart steps.
 boot-autostart-explanation:
     @bash scripts/boot-recovery-explanation.sh
@@ -407,3 +404,117 @@ k0s-status-remote-explanation:
 # Test the remote status script with a stubbed ssh.
 k0s-status-remote-test:
     mise run k0s:status:remote:test
+
+k0s-storage-state:
+    mise run k0s:storage:state
+
+# Install the pinned provisioner and default class.
+k0s-storage-install:
+    mise run k0s:storage:install
+
+# Verify claims are Bound and /global-data is writable.
+k0s-storage-check:
+    mise run k0s:storage:check
+
+# Remove the provisioner and the class only.
+k0s-storage-teardown:
+    mise run k0s:storage:teardown
+
+# Test the storage workflow without a cluster.
+k0s-storage-test:
+    mise run k0s:storage:test
+
+# Write a workstation kubeconfig pointing at the guest.
+k0s-kubeconfig:
+    VM_HOST=${VM_HOST:?set VM_HOST, see make vm-ip} mise run k0s:kubeconfig
+
+# Test the kubeconfig helper with a stubbed ssh.
+k0s-kubeconfig-test:
+    mise run k0s:kubeconfig:test
+
+# Start the NFS stack for ReadWriteMany.
+k0s-storage-install-nfs:
+    mise run k0s:storage:install-nfs
+
+# Verify the NFS stack read-only.
+k0s-storage-check-nfs:
+    mise run k0s:storage:check-nfs
+# Prove two replicas of an environment share env-data.
+k0s-rwx-proof:
+    mise run k0s:rwx-proof
+
+# Explain the RWX proof, read-only.
+k0s-rwx-proof-explanation:
+    mise run k0s:rwx-proof:explanation
+
+# Test the RWX proof with a stubbed kubectl.
+k0s-rwx-proof-test:
+    mise run k0s:rwx-proof:test
+# Report the world-data volumes and claims.
+k0s-world-data-state:
+    mise run k0s:world-data:state
+
+# Create the per-environment world-data volumes.
+k0s-world-data-install:
+    mise run k0s:world-data:install
+
+# Verify world-data is bound and isolated.
+k0s-world-data-check:
+    mise run k0s:world-data:check
+
+# Explain the world-data workflow, read-only.
+k0s-world-data-explanation:
+    mise run k0s:world-data:explanation
+
+# Test the world-data workflow with a stubbed kubectl.
+k0s-world-data-test:
+    mise run k0s:world-data:test
+# Report the RustFS pod and services.
+k0s-rustfs-state:
+    mise run k0s:rustfs:state
+
+# Install RustFS and generate its root credentials.
+k0s-rustfs-install:
+    mise run k0s:rustfs:install
+
+# Verify RustFS is up and refusing anonymous access.
+k0s-rustfs-check:
+    mise run k0s:rustfs:check
+
+# Explain the RustFS workflow, read-only.
+k0s-rustfs-explanation:
+    mise run k0s:rustfs:explanation
+# Create the buckets and write-only keys per environment.
+k0s-rustfs-keys:
+    mise run k0s:rustfs:keys
+
+# Prove each environment key is write-only and scoped.
+k0s-rustfs-verify:
+    mise run k0s:rustfs:verify
+# Test the RustFS workflow with a stubbed kubectl.
+k0s-rustfs-test:
+    mise run k0s:rustfs:test
+# Report bytes stored and fill rate per environment.
+k0s-rustfs-report:
+    mise run k0s:rustfs:report
+
+# Explain the storage report, read-only.
+k0s-rustfs-report-explanation:
+    mise run k0s:rustfs:report:explanation
+
+# Test the storage report with a stubbed kubectl.
+k0s-rustfs-report-test:
+    mise run k0s:rustfs:report:test
+# Apply the per-environment object expiry.
+k0s-rustfs-retention:
+    mise run k0s:rustfs:retention
+# Expose the object store over Tailscale TLS.
+k0s-rustfs-serve:
+    mise run k0s:rustfs:serve
+# Open the RustFS console through a local port-forward.
+k0s-rustfs-console:
+    mise run k0s:rustfs:console
+
+# Verify every environment's permission model in one run.
+k0s-rustfs-verify-all:
+    mise run k0s:rustfs:verify-all

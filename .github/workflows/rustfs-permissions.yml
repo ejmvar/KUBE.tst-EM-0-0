@@ -1,0 +1,87 @@
+name: rustfs-permissions
+
+# Runs with nektos/act on the workstation; no GitHub-hosted runner is assumed.
+#
+# The endpoint is tailnet-only, so act must run with host networking:
+#   act -j verify --network host --secret-file .secrets/rustfs.env
+#
+# Secrets expected in that env file (never committed):
+#   RUSTFS_ENDPOINT, RUSTFS_WRITER_AK, RUSTFS_WRITER_SK,
+#   RUSTFS_CLEANUP_AK, RUSTFS_CLEANUP_SK,
+#   and for the negative job: RUSTFS_ADMIN_AK, RUSTFS_ADMIN_SK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'scripts/rustfs-verify-remote.sh'
+      - '.github/workflows/rustfs-permissions.yml'
+
+jobs:
+  verify:
+    name: permission model holds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: verify dev is write-only and scoped
+        env:
+          RUSTFS_ENDPOINT: ${{ secrets.RUSTFS_ENDPOINT }}
+          RUSTFS_WRITER_AK: ${{ secrets.RUSTFS_WRITER_AK }}
+          RUSTFS_WRITER_SK: ${{ secrets.RUSTFS_WRITER_SK }}
+          RUSTFS_CLEANUP_AK: ${{ secrets.RUSTFS_CLEANUP_AK }}
+          RUSTFS_CLEANUP_SK: ${{ secrets.RUSTFS_CLEANUP_SK }}
+        run: bash scripts/rustfs-verify-remote.sh dev
+
+  # The test of the test: a verifier that cannot fail is decoration. This job loosens the
+  # dev policy to readwrite, expects the verifier to FAIL, and restores the policy whatever
+  # happens. Manual only, because it mutates IAM on a shared lab.
+  negative:
+    name: the verifier can fail
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: loosen the dev writer policy
+        env:
+          RUSTFS_ENDPOINT: ${{ secrets.RUSTFS_ENDPOINT }}
+          RUSTFS_ADMIN_AK: ${{ secrets.RUSTFS_ADMIN_AK }}
+          RUSTFS_ADMIN_SK: ${{ secrets.RUSTFS_ADMIN_SK }}
+        run: |
+          curl --silent --show-error --fail-with-body \
+            --aws-sigv4 aws:amz:us-east-1:s3 --user "$RUSTFS_ADMIN_AK:$RUSTFS_ADMIN_SK" \
+            -X PUT -H 'Content-Type: application/json' \
+            --data-binary '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["s3:PutObject","s3:GetObject","s3:ListBucket","s3:DeleteObject"],"Resource":["arn:aws:s3:::em-dev/*","arn:aws:s3:::em-dev"]}]}' \
+            "$RUSTFS_ENDPOINT/rustfs/admin/v3/add-canned-policy?name=writeonly-dev"
+
+      - name: the verifier must now fail
+        id: must_fail
+        continue-on-error: true
+        env:
+          RUSTFS_ENDPOINT: ${{ secrets.RUSTFS_ENDPOINT }}
+          RUSTFS_WRITER_AK: ${{ secrets.RUSTFS_WRITER_AK }}
+          RUSTFS_WRITER_SK: ${{ secrets.RUSTFS_WRITER_SK }}
+          # Without these the loosened key cannot delete its own probe, and the object
+          # stays behind: the first run of this job proved it.
+          RUSTFS_CLEANUP_AK: ${{ secrets.RUSTFS_CLEANUP_AK }}
+          RUSTFS_CLEANUP_SK: ${{ secrets.RUSTFS_CLEANUP_SK }}
+        run: bash scripts/rustfs-verify-remote.sh dev
+
+      - name: restore the write-only policy
+        if: always()
+        env:
+          RUSTFS_ENDPOINT: ${{ secrets.RUSTFS_ENDPOINT }}
+          RUSTFS_ADMIN_AK: ${{ secrets.RUSTFS_ADMIN_AK }}
+          RUSTFS_ADMIN_SK: ${{ secrets.RUSTFS_ADMIN_SK }}
+        run: |
+          curl --silent --show-error --fail-with-body \
+            --aws-sigv4 aws:amz:us-east-1:s3 --user "$RUSTFS_ADMIN_AK:$RUSTFS_ADMIN_SK" \
+            -X PUT -H 'Content-Type: application/json' \
+            --data-binary '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["s3:PutObject","s3:AbortMultipartUpload"],"Resource":["arn:aws:s3:::em-dev/*"]}]}' \
+            "$RUSTFS_ENDPOINT/rustfs/admin/v3/add-canned-policy?name=writeonly-dev"
+
+      - name: fail if the verifier passed
+        if: steps.must_fail.outcome == 'success'
+        run: |
+          echo 'the verifier passed against a loosened policy, so it proves nothing' >&2
+          exit 1

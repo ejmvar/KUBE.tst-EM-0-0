@@ -1,0 +1,145 @@
+# RustFS: S3-compatible object storage for logs and metrics.
+#
+# Why object storage and not a shared directory: the requirement is that an environment
+# can write its logs and metrics but cannot read them back or read anybody else's. A
+# filesystem gives every process that can mount it the same rights, so that rule would
+# live in code reviews. S3 credentials make it a property of the server: a write-only
+# key is enforced by the storage process, not by the application's good behaviour.
+#
+# The volume is a static PersistentVolume over the same NFS export the other volumes
+# use. Static, and not the dynamic provisioner, because the container runs as
+# 10001:10001 and the owning directory has to exist with that owner before the pod
+# starts: fsGroup is a kubelet mechanism for local and CSI volumes and does nothing on
+# NFS, so ownership cannot be arranged by the pod spec.
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: rustfs-data
+  labels:
+    app: rustfs
+spec:
+  storageClassName: rustfs-static
+  capacity:
+    storage: 5Gi
+  accessModes:
+    - ReadWriteMany
+  persistentVolumeReclaimPolicy: Retain
+  nfs:
+    server: __NFS_SERVER__
+    path: /rustfs
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: rustfs-data
+  namespace: rustfs
+  labels:
+    app: rustfs
+spec:
+  storageClassName: rustfs-static
+  volumeName: rustfs-data
+  accessModes:
+    - ReadWriteMany
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rustfs
+  namespace: rustfs
+  labels:
+    app: rustfs
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: rustfs
+  template:
+    metadata:
+      labels:
+        app: rustfs
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 10001
+        runAsGroup: 10001
+        runAsNonRoot: true
+      containers:
+        - name: rustfs
+          # Pinned by tag and digest: the tag says which release, the digest says which
+          # bytes. Both, because a tag can be moved and a digest cannot.
+          image: rustfs/rustfs:1.0.7@sha256:d56a18b722567850f35bb11f9767d145809e5a98548d4fd3b20fd77318db8774
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: s3
+              containerPort: 9000
+            - name: console
+              containerPort: 9001
+          env:
+            - name: RUSTFS_ADDRESS
+              value: 0.0.0.0:9000
+            - name: RUSTFS_CONSOLE_ADDRESS
+              value: 0.0.0.0:9001
+            - name: RUSTFS_VOLUMES
+              value: /data
+            - name: RUSTFS_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-root
+                  key: access-key
+            - name: RUSTFS_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-root
+                  key: secret-key
+          readinessProbe:
+            tcpSocket:
+              port: s3
+            initialDelaySeconds: 3
+            periodSeconds: 3
+          livenessProbe:
+            tcpSocket:
+              port: s3
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: rustfs-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rustfs
+  namespace: rustfs
+  labels:
+    app: rustfs
+spec:
+  selector:
+    app: rustfs
+  ports:
+    - name: s3
+      port: 9000
+      targetPort: 9000
+    - name: console
+      port: 9001
+      targetPort: 9001
+---
+# No NodePort on purpose. The workstation reaches the S3 API through Tailscale Serve, which
+# terminates TLS with a real certificate for lab-k0s.<tailnet>.ts.net. A plain NodePort would
+# re-open an unencrypted path that the tunnel exists to remove, so the tunnel is load-bearing
+# rather than decorative. See TODO/tailscale-tls-for-object-storage.md.
