@@ -13,21 +13,49 @@ set -euo pipefail
 
 usage() {
     cat >&2 <<'TEXT'
-Usage: RUSTFS_ENDPOINT=https://... bash scripts/rustfs-verify-all-envs.sh
+Usage: bash scripts/rustfs-verify-all-envs.sh
 
-Needs kubectl access to the cluster (to read each environment's key) and network access to
-the endpoint. Environments come from RUSTFS_ENVIRONMENTS, default "dev test qa prod".
+Two prerequisites, and the script says which one is missing rather than printing this text:
+
+  1. kubectl that reaches the cluster, to read each environment's key.
+       in the guest:  it works as is
+       workstation:   make k0s-kubeconfig, then export K0S_KUBECONFIG=~/.kube/em-k0s.conf
+  2. Network access to the endpoint.
+       default:  https://<RUSTFS_TAILNET_HOST>, lab-k0s.tailf9cefb.ts.net
+       override: RUSTFS_ENDPOINT=https://...
+
+Environments come from RUSTFS_ENVIRONMENTS, default "dev test qa prod".
 TEXT
     exit 2
 }
 
+fail_preflight() {
+    echo "$1" >&2
+    exit 2
+}
+
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-endpoint=${RUSTFS_ENDPOINT:-}
-[[ -n $endpoint ]] || usage
+
+# The endpoint has a default because every run in this lab uses the same one, and requiring
+# it made the runner fail for a reason nobody could see from the message.
+endpoint=${RUSTFS_ENDPOINT:-https://${RUSTFS_TAILNET_HOST:-lab-k0s.tailf9cefb.ts.net}}
 environments=${RUSTFS_ENVIRONMENTS:-"dev test qa prod"}
 namespace_prefix=${K0S_NAMESPACE_PREFIX:-em-}
 rustfs_namespace=${RUSTFS_NAMESPACE:-rustfs}
 kubeconfig=${K0S_KUBECONFIG:-}
+
+command -v kubectl >/dev/null 2>&1 ||
+    fail_preflight "kubectl is not on PATH. Run this through mise (make k0s-rustfs-verify-all) or from the guest."
+
+# Fail once, with the real cause, instead of failing per environment with a decode error that
+# looks like a missing key.
+if [[ -n $kubeconfig ]]; then
+    kubectl --kubeconfig "$kubeconfig" get --raw /version >/dev/null 2>&1 || reachable=no
+else
+    kubectl get --raw /version >/dev/null 2>&1 || reachable=no
+fi
+[[ ${reachable:-yes} == yes ]] ||
+    fail_preflight "kubectl cannot reach the cluster. Set K0S_KUBECONFIG to the k0s admin kubeconfig, run make k0s-kubeconfig for a workstation one, or run this inside the guest."
 
 kubectl_for() {
     local ns=$1 secret=$2 key=$3
